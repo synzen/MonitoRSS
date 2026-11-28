@@ -1,47 +1,19 @@
 import { RequestStatus } from '../feed-fetcher/types';
 
+/**
+ * Opaque identity produced by the package's matcher. The package owns the
+ * exact shape (platform vocabulary, kinds, per-platform payload fields); this
+ * mirror stays loose so a package release adding a platform or kind needs no
+ * edit here — this repo only interprets `platform` (the reddit metered-exempt
+ * check) and passes the rest through to adapters untouched. The seam is a
+ * runtime require with a cast, so these unions were never validated at
+ * runtime anyway.
+ */
 export type PlatformFeedIdentity = {
-  platform: 'reddit' | 'twitter' | 'instagram';
-  kind:
-    | 'subreddit'
-    | 'user'
-    | 'comment-thread'
-    | 'user-multi'
-    | 'search'
-    | 'domain';
+  platform: string;
+  kind: string;
   value: string;
-  sort?:
-    | 'new'
-    | 'hot'
-    | 'top'
-    | 'rising'
-    | 'controversial'
-    | 'best';
-  timeRange?: 'hour' | 'day' | 'week' | 'month' | 'year' | 'all';
-  search?: {
-    query: string;
-    sort?: 'relevance' | 'new' | 'hot' | 'top' | 'comments';
-    timeRange?: 'hour' | 'day' | 'week' | 'month' | 'year' | 'all';
-    nsfw?: boolean;
-  };
-  globalSearch?: {
-    query: string;
-    sort?: 'relevance' | 'new' | 'hot' | 'top' | 'comments';
-    timeRange?: 'hour' | 'day' | 'week' | 'month' | 'year' | 'all';
-    nsfw?: boolean;
-  };
-  domain?: {
-    domain: string;
-    sort?: 'new' | 'hot' | 'top' | 'rising' | 'controversial' | 'best';
-    timeRange?: 'hour' | 'day' | 'week' | 'month' | 'year' | 'all';
-  };
-  commentThread?: { subreddit: string; postId: string };
-  userMulti?: {
-    user: string;
-    multi: string;
-    sort?: 'new' | 'hot' | 'top' | 'rising' | 'controversial' | 'best';
-    timeRange?: 'hour' | 'day' | 'week' | 'month' | 'year' | 'all';
-  };
+  [key: string]: unknown;
 };
 
 /**
