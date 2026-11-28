@@ -43,9 +43,8 @@ export const MOCK_DISCORD_SERVER_PORT = e2ePort("E2E_MOCK_DISCORD_PORT", 3002);
 // the private package's mock-vendor export, so vendor API shapes never leak
 // into this repo. The gated platform specs (E2E_PLATFORM=1) point feed-requests
 // at this server via PLATFORM_SOURCE_PROVIDER_BASE_URL in
-// docker-compose.e2e.yml and drive its extend/stats control hooks.
+// docker-compose.e2e.yml and drive its extend control hooks.
 export const VENDOR_MOCK_SERVER_PORT = e2ePort("E2E_VENDOR_MOCK_PORT", 3007);
-export const VENDOR_MOCK_STATS_URL = `http://localhost:${VENDOR_MOCK_SERVER_PORT}/__stats`;
 export const vendorMockExtendUrl = (
   kind: "twitter" | "subreddit" | "instagram",
   value: string,

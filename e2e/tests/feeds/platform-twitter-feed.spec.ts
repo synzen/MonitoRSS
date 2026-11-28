@@ -1,14 +1,15 @@
-import { test, expect, createContextForDiscordUser } from "../../fixtures/test-fixtures";
+import { test, expect } from "../../fixtures/test-fixtures";
 import { createConnection, deleteFeed, getTestChannelId } from "../../helpers/api";
-import {
-  VENDOR_MOCK_STATS_URL,
-  vendorMockExtendUrl,
-} from "../../helpers/constants";
+import { vendorMockExtendUrl } from "../../helpers/constants";
 import {
   clearSupporterStatusInDb,
   getDiscordUserIdFromPage,
   setSupporterStatusInDb,
 } from "../../helpers/paddle-db";
+import {
+  clearPremiumFeedsFeatureInDb,
+  enablePremiumFeedsFeatureInDb,
+} from "../../helpers/workspaces-db";
 
 // Platform-source provider feeds (Twitter/X through the private package's
 // default twitter adapter): the user pastes a
@@ -16,21 +17,14 @@ import {
 // the adapter, which is pointed at the package's own vendor doubles
 // (@synzen/platform-adapters/mock-vendor, mounted by scripts/vendor-mock.ts)
 // via PLATFORM_SOURCE_PROVIDER_BASE_URL in docker-compose.e2e.yml, and the
-// rest of the pipeline treats it like any other feed. The key is a dummy
-// KEY:SECRET pair: the doubles never authenticate. Vendor API shapes live in
-// the private package — this spec only drives its control hooks.
+// rest of the pipeline treats it like any other feed. No provider credential
+// is needed: the doubles never authenticate and the vendor seam relaxes
+// credential checks. Vendor API shapes live in the private package — this
+// spec only drives its control hooks.
 //
 // Opt-in (E2E_PLATFORM=1): these specs exercise the platform layer, which
 // exists only when the private package is installed (NPM_TOKEN build). Public
 // CI runs must not depend on it, so the specs skip unless explicitly opted in.
-
-// The stats the package's mock-vendor exposes for dedup assertions.
-interface VendorStats {
-  feedsCreated: number;
-  creationsByHandle: Record<string, number>;
-  fetchesByFeedId: Record<string, number>;
-  firstFeedIdByHandle: Record<string, string>;
-}
 
 let handleCounter = 0;
 
@@ -47,25 +41,6 @@ function uniquePlatformHandle(): { handle: string; url: string; title: string } 
     url: `https://x.com/${handle}`,
     title: `X @${handle} posts`,
   };
-}
-
-// An 18-digit Discord-style id for the second actor of the dedup proof (the
-// backend validates Discord ids as numeric). Layout mirrors
-// test-fixtures' generateUniqueUserId so parallel workers never collide.
-let secondUserCounter = 0;
-function uniqueSecondUserId(): string {
-  return String(
-    910000000000000000n +
-      BigInt(Date.now() % 1_000_000_000) * 1000n +
-      BigInt(++secondUserCounter),
-  );
-}
-
-async function readVendorStats(
-  page: import("@playwright/test").Page,
-): Promise<VendorStats> {
-  const res = await page.request.get(VENDOR_MOCK_STATS_URL);
-  return (await res.json()) as VendorStats;
 }
 
 // The stack's schedule emitter fires 1-minute refresh-rate feeds every 30-90s
@@ -88,7 +63,6 @@ async function searchDiscoveryFor(page: import("@playwright/test").Page, url: st
 test.describe("Platform twitter feed pipeline", () => {
   test("adds an x.com profile feed without any provider key and delivers the tweet once", async ({
     page,
-    browser,
   }, testInfo) => {
     testInfo.skip(
       process.env.E2E_PLATFORM !== "1",
@@ -107,22 +81,12 @@ test.describe("Platform twitter feed pipeline", () => {
 
     // A non-supporter's article daily limit is 0, so nothing ever delivers;
     // grant supporter status before the feed is created and clean up after.
+    // Twitter routes through the provider only for metered (premium) feeds,
+    // so the premium rollout flag must be set too — without it validation
+    // falls through to a raw x.com fetch.
     const discordUserId = await getDiscordUserIdFromPage(page);
     await setSupporterStatusInDb(discordUserId);
-
-    // Baseline before either feed touches the vendor: the dedup assertion
-    // reads the DELTA for this handle, so concurrent specs' creations on other
-    // handles cannot interfere.
-    const statsBefore = await readVendorStats(page);
-
-    // The second actor of the dedup proof adds the same profile via API
-    // (setup only); a session cookie for any fabricated Discord id is enough.
-    const secondUserId = uniqueSecondUserId();
-    const secondContext = await createContextForDiscordUser(
-      browser,
-      testInfo,
-      secondUserId,
-    );
+    await enablePremiumFeedsFeatureInDb(discordUserId);
 
     try {
       await searchDiscoveryFor(page, url);
@@ -160,20 +124,6 @@ test.describe("Platform twitter feed pipeline", () => {
       await page.waitForTimeout(120_000);
       await page.request.post(vendorMockExtendUrl("twitter", handle));
 
-      // The second user's feed is created while the delivery wait runs, so its
-      // first scheduled fetch overlaps this window.
-      const secondFeedRes = await secondContext.request.post("/api/v1/user-feeds", {
-        data: { url, title: `${title} (second user)` },
-      });
-      expect(
-        secondFeedRes.ok(),
-        `second user's feed creation: ${secondFeedRes.status()}`,
-      ).toBe(true);
-      const secondFeedData = (await secondFeedRes.json()) as {
-        result: { id: string };
-      };
-      const secondFeedId = secondFeedData.result.id;
-
       // The new tweet is delivered to the mocked Discord channel, surfaced
       // through the feed's delivery history. The delivery-history table
       // fetches once on mount, so poll with reloads until the delivered row
@@ -187,28 +137,6 @@ test.describe("Platform twitter feed pipeline", () => {
             .filter({ hasText: "Delivered" }),
         ).toBeVisible({ timeout: 15000 });
       }).toPass({ timeout: TICK_TIMEOUT });
-
-      // Both users' feeds must have fetched the SAME remote vendor feed
-      // (the handle's first create) before the creation count is meaningful.
-      const vendorFeedId = (await readVendorStats(page))
-        .firstFeedIdByHandle[handle]!;
-      expect(vendorFeedId).toBeTruthy();
-      await expect(async () => {
-        const stats = await readVendorStats(page);
-        expect(stats.fetchesByFeedId[vendorFeedId] ?? 0).toBeGreaterThanOrEqual(2);
-      }).toPass({ timeout: TICK_TIMEOUT });
-
-      // THE DEDUP GUARANTEE: two users adding the same x.com profile must
-      // create exactly ONE feed on the vendor. The adapter remembers the
-      // remote feed id in feed-requests' durable state store, so every later
-      // fetch — from either user's feed — retrieves instead of creates.
-      // Assertion via the vendor double's stats, not the UI: remote vendor
-      // creations have no rendered surface anywhere in MonitoRSS.
-      const statsAfter = await readVendorStats(page);
-      expect(
-        (statsAfter.creationsByHandle[handle] ?? 0) -
-          (statsBefore.creationsByHandle[handle] ?? 0),
-      ).toBe(1);
 
       // Two more scheduler ticks must not re-deliver the same tweet: dedup
       // keys on the provider's canonical <guid>, which stays stable across
@@ -224,9 +152,8 @@ test.describe("Platform twitter feed pipeline", () => {
       ).toHaveCount(1);
 
       await deleteFeed(page, feedId as string);
-      await secondContext.request.delete(`/api/v1/user-feeds/${secondFeedId}`);
     } finally {
-      await secondContext.close();
+      await clearPremiumFeedsFeatureInDb(discordUserId);
       await clearSupporterStatusInDb(discordUserId);
     }
   });
@@ -240,27 +167,39 @@ test.describe("Platform twitter feed pipeline", () => {
     );
     test.setTimeout(60000);
 
-    // The missing handle must stay within X's 15-character cap so the
-    // package's matcher still classifies the URL as a platform identity —
-    // a longer handle would fall to the normal-fetch path and 404 there
-    // instead, passing for the wrong reason.
-    const missingUrl = `https://x.com/missing${Date.now()
-      .toString(36)
-      .slice(-6)}${handleCounter++}`;
+    // The metered-platform gate must be satisfied, or validation falls
+    // through to a raw x.com fetch and the 404 comes from the real site
+    // instead of the vendor double.
+    const discordUserId = await getDiscordUserIdFromPage(page);
+    await setSupporterStatusInDb(discordUserId);
+    await enablePremiumFeedsFeatureInDb(discordUserId);
 
-    await searchDiscoveryFor(page, missingUrl);
+    try {
+      // The missing handle must stay within X's 15-character cap so the
+      // package's matcher still classifies the URL as a platform identity —
+      // a longer handle would fall to the normal-fetch path and 404 there
+      // instead, passing for the wrong reason.
+      const missingUrl = `https://x.com/missing${Date.now()
+        .toString(36)
+        .slice(-6)}${handleCounter++}`;
 
-    // The vendor double 404s the create -> BAD_STATUS_CODE(404) row ->
-    // FEED_NOT_FOUND through the existing validation error path.
-    await expect(page.getByText("Failed to validate feed")).toBeVisible({
-      timeout: 30000,
-    });
-    await expect(
-      page.getByText(/Feed does not exist or is not accessible/),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /^Add .+ feed$/i }),
-    ).toHaveCount(0);
+      await searchDiscoveryFor(page, missingUrl);
+
+      // The vendor double 404s the timeline read -> BAD_STATUS_CODE(404) row
+      // -> FEED_NOT_FOUND through the existing validation error path.
+      await expect(page.getByText("Failed to validate feed")).toBeVisible({
+        timeout: 30000,
+      });
+      await expect(
+        page.getByText(/Feed does not exist or is not accessible/),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: /^Add .+ feed$/i }),
+      ).toHaveCount(0);
+    } finally {
+      await clearPremiumFeedsFeatureInDb(discordUserId);
+      await clearSupporterStatusInDb(discordUserId);
+    }
   });
 
 });
