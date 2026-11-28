@@ -24,13 +24,11 @@ import {
 // exists only when the private package is installed (NPM_TOKEN build). Public
 // CI runs must not depend on it, so the specs skip unless explicitly opted in.
 
-// The stats the package's mock-vendor exposes for dedup and GC-release
-// assertions.
+// The stats the package's mock-vendor exposes for dedup assertions.
 interface VendorStats {
   feedsCreated: number;
   creationsByHandle: Record<string, number>;
   fetchesByFeedId: Record<string, number>;
-  deletionsByHandle: Record<string, number>;
   firstFeedIdByHandle: Record<string, string>;
 }
 
@@ -265,63 +263,4 @@ test.describe("Platform twitter feed pipeline", () => {
     ).toHaveCount(0);
   });
 
-  test("deleting the feed releases the vendor feed on the next GC sweep", async ({
-    page,
-  }, testInfo) => {
-    testInfo.skip(
-      process.env.E2E_PLATFORM !== "1",
-      "Opt-in platform run: set E2E_PLATFORM=1 with the private package installed (NPM_TOKEN build)",
-    );
-    test.setTimeout(600_000);
-
-    const channelId = getTestChannelId();
-    if (!channelId) {
-      testInfo.skip(true, "No channelId configured");
-      return;
-    }
-
-    const { handle, url, title } = uniquePlatformHandle();
-    const discordUserId = await getDiscordUserIdFromPage(page);
-    await setSupporterStatusInDb(discordUserId);
-
-    const statsBefore = await readVendorStats(page);
-
-    try {
-      await searchDiscoveryFor(page, url);
-      const addButton = page.getByRole("button", { name: /Add .+ feed$/ });
-      await expect(addButton).toBeVisible({ timeout: 30000 });
-      await addButton.click();
-      await expect(
-        page.getByRole("heading", { name: /1 feed added!/ }),
-      ).toBeVisible({ timeout: 10000 });
-      await page.getByRole("button", { name: /View your feeds/ }).click();
-      await expect(page.getByRole("table")).toBeVisible({ timeout: 15000 });
-
-      // The sweep's active-URL set counts only feeds with an enabled Discord
-      // connection, so the vendor key survives only once the connection
-      // exists. A sweep firing in the seconds between feed-add and connection
-      // would release the key early and self-heal through the adapter's
-      // 404-recreate; the assertion below is indifferent to that ordering.
-      await page.getByRole("link", { name: title, exact: true }).click();
-      const feedId = page.url().match(/\/feeds\/([^/?]+)/)?.[1];
-      expect(feedId, `feed id from ${page.url()}`).toBeTruthy();
-      await createConnection(page, feedId as string, channelId);
-
-      await deleteFeed(page, feedId as string);
-
-      // The emitter sweeps on BACKEND_API_MAINTENANCE_INTERVAL_MS (5s in the
-      // e2e stack) and the release then drains off the 5-second pacing queue.
-      // The vendor side has no rendered surface anywhere in MonitoRSS, so
-      // like the dedup assertion this reads the vendor double's stats.
-      await expect(async () => {
-        const stats = await readVendorStats(page);
-        expect(
-          (stats.deletionsByHandle[handle] ?? 0) -
-            (statsBefore.deletionsByHandle[handle] ?? 0),
-        ).toBeGreaterThanOrEqual(1);
-      }).toPass({ timeout: 120_000 });
-    } finally {
-      await clearSupporterStatusInDb(discordUserId);
-    }
-  });
 });

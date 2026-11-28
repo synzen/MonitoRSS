@@ -4,7 +4,6 @@ import type { SupportersService } from "../supporters/supporters.service";
 import type { UserFeedsService } from "../user-feeds/user-feeds.service";
 import type { UsersService } from "../users/users.service";
 import type { MessageBrokerService } from "../message-broker/message-broker.service";
-import type { FeedFetcherApiService } from "../feed-fetcher-api/feed-fetcher-api.service";
 import type {
   IUserFeedRepository,
   RefreshRateSyncInput,
@@ -38,7 +37,6 @@ export interface ScheduleHandlerServiceDeps {
   usersService: UsersService;
   userFeedRepository: IUserFeedRepository;
   messageBrokerService: MessageBrokerService;
-  feedFetcherApiService: FeedFetcherApiService;
   now?: () => number;
 }
 
@@ -109,31 +107,7 @@ export class ScheduleHandlerService {
       workspaceSyncInputs.maxDailyArticles,
     );
 
-    await this.syncActiveFeedUrls();
-
     logger.info("Maintenance operations completed");
-  }
-
-  /**
-   * Platform-provider GC sweep: tells feed-requests which URLs still have an
-   * actively-fetching feed so it can release vendor resources nobody uses.
-   * Failures only cost a cycle — the next sweep re-syncs the full set.
-   */
-  private async syncActiveFeedUrls(): Promise<void> {
-    if (!this.deps.config.BACKEND_API_PLATFORM_FEED_URL_SYNC_ENABLED) {
-      return;
-    }
-
-    try {
-      const urls =
-        await this.deps.userFeedRepository.getDistinctActiveFeedUrls();
-
-      await this.deps.feedFetcherApiService.syncActiveFeedUrls(urls);
-    } catch (err) {
-      logger.warn("Failed to sync active feed urls for platform GC sweep", {
-        error: (err as Error).stack,
-      });
-    }
   }
 
   async handleRefreshRate(

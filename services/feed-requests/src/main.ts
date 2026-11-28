@@ -15,7 +15,6 @@ import { createObjectFileStorageService } from './object-file-storage/object-fil
 import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limiter';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
 import { createPlatformProviderRouter } from './platform-providers/router';
-import { createPlatformProviderSyncService } from './platform-providers/sync';
 import type { PlatformUrlMatcher } from './platform-providers/types';
 import { createApp } from './http/app';
 import {
@@ -73,7 +72,6 @@ interface CoreInfrastructure {
   cacheStorage: ReturnType<typeof createCacheStorageService>;
   partitionedRequestsStore: ReturnType<typeof createPartitionedRequestsStore>;
   feedFetcher: ReturnType<typeof createFeedFetcherService>;
-  platformProviderSync: ReturnType<typeof createPlatformProviderSyncService>;
 }
 
 /**
@@ -173,30 +171,18 @@ async function buildCoreInfrastructure(
       }),
   });
 
-  const platformProviderSync = createPlatformProviderSyncService({
-    matchPlatform: platformUrlMatcher,
-    platformProviderRegistry,
-    stateStore: platformProviderStateStore,
-    httpGet: (url, options) => feedFetcher.fetchFeedResponse(url, options),
-  });
-
   return {
     cacheStorage,
     partitionedRequestsStore,
     feedFetcher,
-    platformProviderSync,
   };
 }
 
 async function startApi() {
   const config = loadConfig();
   const platformUrlMatcher = buildPlatformUrlMatcher();
-  const {
-    cacheStorage,
-    feedFetcher,
-    partitionedRequestsStore,
-    platformProviderSync,
-  } = await buildCoreInfrastructure(config, platformUrlMatcher);
+  const { cacheStorage, feedFetcher, partitionedRequestsStore } =
+    await buildCoreInfrastructure(config, platformUrlMatcher);
   const hostRateLimiter = createHostRateLimiterService(cacheStorage);
 
   const app = createApp({
@@ -206,7 +192,6 @@ async function startApi() {
     hostRateLimiter,
     isPlatformUrl: (url) => platformUrlMatcher(url) !== null,
     resolvePlatformUrl: buildPlatformUrlCanonicalizer(),
-    platformProviderSync,
   });
 
   await app.listen({

@@ -75,9 +75,8 @@ const wrapRegistryAdapter = (
 });
 
 /**
- * Builds the default provider's adapter for a platform. Shared by the fetch
- * router and the release sync service, so both resolve providers the same
- * way (registry defaults + env selection).
+ * Builds the default provider's adapter for a platform (registry defaults +
+ * env selection).
  */
 export const resolveDefaultPlatformAdapter = (
   registry: PlatformProviderRegistry | undefined,

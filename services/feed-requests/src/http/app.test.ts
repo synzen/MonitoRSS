@@ -111,9 +111,6 @@ function createMockDeps() {
 
   const platformUrlMatcher = mock.fn<any>(() => false);
   const platformUrlResolver = mock.fn<any>(() => null);
-  const platformProviderSync = {
-    syncActiveUrls: mock.fn<any>(async () => ({ queued: 0 })),
-  };
 
   const deps: HttpAppDeps = {
     apiKey: API_KEY,
@@ -122,7 +119,6 @@ function createMockDeps() {
     hostRateLimiter: hostRateLimiter as never,
     isPlatformUrl: platformUrlMatcher as never,
     resolvePlatformUrl: platformUrlResolver as never,
-    platformProviderSync: platformProviderSync as never,
   };
 
   return {
@@ -132,7 +128,6 @@ function createMockDeps() {
     hostRateLimiter,
     platformUrlMatcher,
     platformUrlResolver,
-    platformProviderSync,
   };
 }
 
@@ -1019,79 +1014,5 @@ describe('HTTP app', () => {
     });
   });
 
-  describe('POST /v1/platform/sync-active-urls', () => {
-    const syncUrl = '/v1/platform/sync-active-urls';
 
-    it('rejects requests without the api key', async () => {
-      const res = await app.inject({ method: 'POST', url: syncUrl, payload: { urls: [] } });
-
-      assert.strictEqual(res.statusCode, 403);
-    });
-
-    it('rejects invalid bodies with a 400 message list', async () => {
-      for (const payload of [{}, { urls: [''] }, { urls: 'not-an-array' }]) {
-        const res = await app.inject({
-          method: 'POST',
-          url: syncUrl,
-          headers: { 'api-key': API_KEY },
-          payload,
-        });
-
-        assert.strictEqual(res.statusCode, 400, JSON.stringify(payload));
-        assert.ok(Array.isArray(res.json().message));
-      }
-    });
-
-    it('forwards the referenced urls to the sync service', async () => {
-      const urls = ['https://x.com/jack', 'https://example.com/feed.xml'];
-      mocks.platformProviderSync.syncActiveUrls.mock.mockImplementation(
-        async () => ({ queued: 2 }),
-      );
-
-      const res = await app.inject({
-        method: 'POST',
-        url: syncUrl,
-        headers: { 'api-key': API_KEY },
-        payload: { urls },
-      });
-
-      assert.strictEqual(res.statusCode, 200);
-      assert.deepStrictEqual(res.json(), { queued: 2 });
-      assert.deepEqual(mocks.platformProviderSync.syncActiveUrls.mock.calls[0].arguments, [urls]);
-    });
-
-    it('accepts an empty url list (release everything)', async () => {
-      const res = await app.inject({
-        method: 'POST',
-        url: syncUrl,
-        headers: { 'api-key': API_KEY },
-        payload: { urls: [] },
-      });
-
-      assert.strictEqual(res.statusCode, 200);
-      assert.deepStrictEqual(res.json(), { queued: 0 });
-    });
-
-    it('answers with zero when the sync service is absent (OSS builds)', async () => {
-      const appWithoutSync = createApp({
-        ...mocks.deps,
-        platformProviderSync: undefined,
-      });
-      await appWithoutSync.ready();
-
-      try {
-        const res = await appWithoutSync.inject({
-          method: 'POST',
-          url: syncUrl,
-          headers: { 'api-key': API_KEY },
-          payload: { urls: ['https://x.com/jack'] },
-        });
-
-        assert.strictEqual(res.statusCode, 200);
-        assert.deepStrictEqual(res.json(), { queued: 0 });
-      } finally {
-        await appWithoutSync.close();
-      }
-    });
-  });
 });

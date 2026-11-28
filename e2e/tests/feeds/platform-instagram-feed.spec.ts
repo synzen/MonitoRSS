@@ -25,8 +25,8 @@ import {
 // other feed. The key is a dummy: the doubles never authenticate.
 //
 // The fetchlayer instagram adapter is stateless (no remote feed resource), so
-// unlike the twitter spec there is no vendor-side dedup or GC-release to
-// assert — the adapter unit tests cover the rendering, and this spec proves
+// unlike the twitter spec there is no vendor-side dedup to assert — the
+// adapter unit tests cover the rendering, and this spec proves
 // the pipeline: paste → validate through the provider → add → deliver once.
 //
 // Opt-in (E2E_PLATFORM=1): these specs exercise the platform layer, which

@@ -184,42 +184,6 @@ export class FeedFetcherApiService {
     return results;
   }
 
-  /**
-   * GC sweep: posts every active feed URL; feed-requests resolves each
-   * through the platform matcher and releases the vendor resources of
-   * identities no feed references anymore. Always called, even with an empty
-   * list, so a deployment with zero active feeds releases everything.
-   */
-  async syncActiveFeedUrls(urls: string[]): Promise<void> {
-    if (!this.host) {
-      throw new Error(
-        "BACKEND_API_FEED_REQUESTS_API_HOST config variable must be defined" +
-          " for use before executing a request",
-      );
-    }
-
-    const response = await fetch(`${this.host}/v1/platform/sync-active-urls`, {
-      method: "POST",
-      body: JSON.stringify({ urls }),
-      headers: {
-        "Content-Type": "application/json",
-        "api-key": this.apiKey,
-      },
-    });
-
-    if (response.status >= 500) {
-      throw new Error(
-        `Feed fetcher api responded with >= 500 status: ${response.status})`,
-      );
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        `Feed fetcher api responded with non-ok status: ${response.status}`,
-      );
-    }
-  }
-
   async getRequests(payload: {
     query: Record<string, string>;
     url: string;

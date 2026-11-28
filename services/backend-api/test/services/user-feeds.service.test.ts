@@ -760,7 +760,6 @@ describe("UserFeedsService", { concurrency: true }, () => {
           // Anchor the slot window on the feed's own offset so the single
           // pass covers it, mirroring the emitter's steady-state cadence.
           now: () => stored.slotOffsetMs!,
-          feedFetcherApiService: {},
         } as unknown as ConstructorParameters<
           typeof ScheduleHandlerService
         >[0]);

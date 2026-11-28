@@ -22,7 +22,6 @@ import { createFetchFeedFlow } from '../feed-fetcher/fetch-feed';
 import { RequestStatus } from '../feed-fetcher/types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
-import type { PlatformProviderSyncService } from '../platform-providers/sync';
 import calculateResponseFreshnessLifetime from '../feed-fetcher/calculate-response-freshness-lifetime';
 
 // Reproduces the three log records the pre-migration AllExceptionsFilter
@@ -114,7 +113,6 @@ export interface HttpAppDeps {
   // raw input there). Feed creation stores the canonical form so identical
   // sources dedupe into one provider fetch.
   resolvePlatformUrl: (url: string) => string | null;
-  platformProviderSync?: PlatformProviderSyncService;
 }
 
 // Keeps a classification batch (backend scopes: all feed URLs of a user or
@@ -123,13 +121,6 @@ const MAX_CLASSIFY_URLS = 500;
 
 const classifyUrlsInputSchema = z.object({
   urls: z.array(z.string().min(1)).min(1).max(MAX_CLASSIFY_URLS),
-});
-
-// The GC sweep posts every active feed URL in one call (non-platform ones
-// are ignored by the sync service's matcher), so the body carries the whole
-// set — bounded by the route's bodyLimit, not the schema.
-const syncActiveUrlsInputSchema = z.object({
-  urls: z.array(z.string().min(1)),
 });
 
 export function createApp(deps: HttpAppDeps): FastifyInstance {
@@ -420,41 +411,6 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     },
   );
 
-  app.post(
-    '/v1/platform/sync-active-urls',
-    {
-      preHandler: requireApiKey,
-      bodyLimit: 20 * 1024 * 1024,
-    },
-    async (request, reply) => {
-      const parsedBody = parseWithMessages(
-        syncActiveUrlsInputSchema,
-        request.body,
-      );
-
-      if (!parsedBody.success) {
-        const response = {
-          statusCode: 400,
-          message: parsedBody.messages,
-          error: 'Bad Request',
-        };
-
-        logHttpException(request, {
-          name: 'BadRequestException',
-          message: parsedBody.messages,
-          response,
-        });
-
-        return reply.code(400).send(response);
-      }
-
-      if (!deps.platformProviderSync) {
-        return { queued: 0 };
-      }
-
-      return deps.platformProviderSync.syncActiveUrls(parsedBody.data.urls);
-    },
-  );
 
   return app;
 }

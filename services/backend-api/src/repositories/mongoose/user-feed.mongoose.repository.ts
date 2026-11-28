@@ -3143,41 +3143,6 @@ export class UserFeedMongooseRepository
     }
   }
 
-  async getDistinctActiveFeedUrls(): Promise<string[]> {
-    // The common stages select one schedule mode and one lookup-key
-    // population per call (the ADR-009 clock branch fetches both), so the
-    // sweep unions three groupings with identical matching semantics.
-    const collect = async (
-      stages: Parameters<typeof getCommonFeedAggregateStages>[0],
-    ) => {
-      const pipeline = getCommonFeedAggregateStages({
-        ...stages,
-        includeRecoveryFeeds: true,
-        skipLookups: true,
-      });
-      pipeline.push({ $group: { _id: "$url" } });
-
-      const docs = await this.model.aggregate(pipeline, {
-        readPreference: "secondaryPreferred",
-      });
-
-      return docs
-        .map((doc: { _id?: string }) => doc._id)
-        .filter((url: string | undefined): url is string => !!url);
-    };
-
-    const [intervalPlainUrls, intervalLookupKeyUrls, scheduledUrls] =
-      await Promise.all([
-        collect({}),
-        collect({ withLookupKeys: true }),
-        collect({ scheduledOnly: true, includeAnyLookupKey: true }),
-      ]);
-
-    return Array.from(
-      new Set([...intervalPlainUrls, ...intervalLookupKeyUrls, ...scheduledUrls]),
-    );
-  }
-
   async updateHealthStatusByFilter(
     filter: { url?: string; lookupKey?: string },
     healthStatus: UserFeedHealthStatus,

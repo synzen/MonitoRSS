@@ -689,23 +689,6 @@ describe("ScheduleHandlerService", { concurrency: true }, () => {
   });
 
   describe("runMaintenanceOperations", { concurrency: false }, () => {
-    it("does not run the platform GC sweep unless enabled", async () => {
-      const ctx = harness.createContext();
-
-      await ctx.service.runMaintenanceOperations();
-
-      assert.strictEqual(ctx.syncActiveFeedUrlsMock.mock.callCount(), 0);
-    });
-
-    it("syncs active feed urls for the platform GC sweep when enabled", async () => {
-      const ctx = harness.createContext({ platformFeedUrlSync: true });
-      await ctx.createFeedWithConnection({});
-
-      await ctx.service.runMaintenanceOperations();
-
-      assert.strictEqual(ctx.syncActiveFeedUrlsMock.mock.callCount(), 1);
-    });
-
     it("updates feed refresh rates based on supporter benefits", async () => {
       const ctx = harness.createContext();
       const supporterDiscordUserId = ctx.generateId();

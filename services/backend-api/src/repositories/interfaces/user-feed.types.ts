@@ -822,12 +822,6 @@ export interface IUserFeedRepository {
     refreshRateSeconds: number,
     slotWindow: SlotWindow,
   ): AsyncIterable<ScheduledFeedWithLookupKey>;
-  /**
-   * Distinct URLs of every feed the scheduler would actually fetch (enabled
-   * connection, recovery feeds included) across all refresh rates. Consumed
-   * by the platform-provider GC sweep in the maintenance loop.
-   */
-  getDistinctActiveFeedUrls(): Promise<string[]>;
 
   // Retry-backoff methods (ADR-011). Expired feeds (disabled with
   // FAILED_REQUESTS) are revived by forced fetch-now batches; the retry

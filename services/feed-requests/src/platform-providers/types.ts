@@ -80,13 +80,6 @@ export interface PlatformProviderAdapter {
     identity: PlatformFeedIdentity,
     options?: PlatformProviderFetchOptions,
   ): Promise<PlatformFeedDocument>;
-  /**
-   * Releases the remote resource for the identity once no consumer feed
-   * references it (garbage collection). Optional: stateless providers have
-   * nothing to release. Idempotent — releasing an already-released identity
-   * is a no-op.
-   */
-  releaseFeedDocument?(identity: PlatformFeedIdentity): Promise<void>;
 }
 
 export interface PlatformHttpResponse {
@@ -208,12 +201,6 @@ export interface PlatformProviderAdapterFactoryDeps {
  */
 export interface PlatformProviderRegistry {
   findMatchingPlatform(url: string): PlatformFeedIdentity | null;
-  /**
-   * Recovers the identity a state-store key was derived from, or null for
-   * keys the package did not write. Optional so a registry predating the
-   * release API still validates duck-typed.
-   */
-  identityFromStateKey?(key: string): PlatformFeedIdentity | null;
   adapters: Record<
     string,
     Record<
