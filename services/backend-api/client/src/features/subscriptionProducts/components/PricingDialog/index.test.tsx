@@ -366,7 +366,7 @@ describe("PricingDialog two-region layout", () => {
     fireEvent.click(infoButton);
 
     expect(
-      await screen.findByText(/allowance follows your capacity/),
+      await screen.findByText(/capacity includes more premium feeds/),
     ).toBeInTheDocument();
   });
 

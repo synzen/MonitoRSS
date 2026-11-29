@@ -175,6 +175,6 @@ describe("WorkspacePanel price announcer", () => {
     expect(
       await screen.findByText(/track twitter\/x and instagram profiles/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/allowance follows your capacity/)).toBeInTheDocument();
+    expect(screen.getByText(/capacity includes more premium feeds/)).toBeInTheDocument();
   });
 });
