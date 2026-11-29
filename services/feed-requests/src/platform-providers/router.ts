@@ -7,7 +7,6 @@ import {
   type PlatformProviderAdapter,
   type PlatformProviderRegistry,
   type PlatformProviderRouter,
-  type PlatformProviderStateStore,
   type PlatformUrlMatcher,
 } from './types';
 import type { PlatformFeedIdentity } from './types';
@@ -22,7 +21,6 @@ export interface PlatformProviderRouterConfig {
   matchPlatform: PlatformUrlMatcher;
   platformProviderRegistry?: PlatformProviderRegistry;
   httpGet: PlatformHttpGet;
-  platformProviderStateStore?: PlatformProviderStateStore;
 }
 
 // Only fetch-failure statuses may pass the wrap — never a success-ish status.
@@ -121,7 +119,6 @@ export function createPlatformProviderRouter(
           identity.platform,
           {
             httpGet: config.httpGet,
-            stateStore: config.platformProviderStateStore,
           },
         ),
       };

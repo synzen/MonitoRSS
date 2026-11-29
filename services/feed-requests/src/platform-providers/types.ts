@@ -127,41 +127,8 @@ export interface PlatformRoute {
  */
 export type PlatformUrlMatcher = (url: string) => PlatformFeedIdentity | null;
 
-/**
- * Durable key/value state for adapters whose remote resources must be created
- * once and then reused across fetches and processes (e.g. a vendor feed id).
- * Backed by Postgres so a restart or a different worker keeps using the same
- * remote resource instead of creating another one.
- */
-export interface PlatformProviderStateStore {
-  get(key: string): Promise<string | null>;
-  set(key: string, value: string): Promise<void>;
-  /**
-   * Stores the value only when the key is absent. Returns false when another
-   * writer won the race (the stored value is left untouched).
-   */
-  setIfAbsent(key: string, value: string): Promise<boolean>;
-  /**
-   * Overwrites the value only when it still equals expectedValue
-   * (compare-and-set). Returns false when another writer changed it first.
-   * Backs cross-process claims (e.g. a global release-slot lease).
-   */
-  setIfValueIs(
-    key: string,
-    expectedValue: string,
-    nextValue: string,
-  ): Promise<boolean>;
-  delete(key: string): Promise<void>;
-  /**
-   * Every stored key, for garbage-collection sweeps that decide which
-   * identities no longer have a referencing consumer feed.
-   */
-  listKeys(): Promise<string[]>;
-}
-
 export interface PlatformProviderAdapterFactoryDeps {
   httpGet: PlatformHttpGet;
-  stateStore?: PlatformProviderStateStore;
 }
 
 /**

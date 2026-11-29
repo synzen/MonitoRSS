@@ -6,7 +6,6 @@ import logger from './utils/logger';
 import pruneAndCreatePartitions from './utils/prune-and-create-partitions';
 import { initPool, closePool, getPool } from './stores/postgres';
 import { createPartitionedRequestsStore } from './stores/postgres/partitioned-requests-store';
-import { createPlatformProviderStateStore } from './stores/postgres/platform-provider-state-store';
 import {
   createCacheClient,
   createCacheStorageService,
@@ -147,7 +146,6 @@ async function buildCoreInfrastructure(
     key: config.FEED_REQUESTS_S3_API_KEY,
   });
   const partitionedRequestsStore = createPartitionedRequestsStore(pool);
-  const platformProviderStateStore = createPlatformProviderStateStore(pool);
   const platformModule = loadPlatformProviderModule();
   const platformProviderRegistry = platformModule?.platformProviderRegistry;
   logger.info('Platform provider registry', {
@@ -167,7 +165,6 @@ async function buildCoreInfrastructure(
         matchPlatform: platformUrlMatcher,
         platformProviderRegistry,
         httpGet,
-        platformProviderStateStore,
       }),
   });
 

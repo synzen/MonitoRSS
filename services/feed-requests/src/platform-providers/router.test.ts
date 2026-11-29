@@ -7,9 +7,7 @@ import {
   UnknownPlatformProviderError,
   type PlatformFeedIdentity,
   type PlatformHttpGet,
-  type PlatformProviderAdapterFactoryDeps,
   type PlatformProviderRegistry,
-  type PlatformProviderStateStore,
 } from './types';
 import { RequestStatus } from '../feed-fetcher/types';
 
@@ -130,42 +128,6 @@ describe('createPlatformProviderRouter', () => {
       kind: 'user',
       value: 'jack',
     });
-  });
-
-  it('passes the durable state store to the adapter factory', () => {
-    const stateStore: PlatformProviderStateStore = {
-      get: async () => null,
-      set: async () => undefined,
-      setIfAbsent: async () => true,
-      setIfValueIs: async () => false,
-      delete: async () => undefined,
-      listKeys: async () => [],
-    };
-    let received: PlatformProviderAdapterFactoryDeps | undefined;
-    const registry: PlatformProviderRegistry = {
-      findMatchingPlatform: matchPlatformUrl,
-      adapters: {
-        twitter: {
-          'tw-default': (deps) => {
-            received = deps;
-
-            return stubVendorAdapter();
-          },
-        },
-      },
-      defaults: { twitter: 'tw-default' },
-    };
-    const router = createPlatformProviderRouter({
-      matchPlatform: (url) => registry.findMatchingPlatform(url),
-      platformProviderRegistry: registry,
-      httpGet,
-      platformProviderStateStore: stateStore,
-    });
-
-    router.route('https://x.com/jack');
-
-    assert.ok(received);
-    assert.strictEqual(received.stateStore, stateStore);
   });
 
   it('throws typed when the package declares no default for the platform', () => {
