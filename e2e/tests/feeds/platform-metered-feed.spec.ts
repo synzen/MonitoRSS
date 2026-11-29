@@ -38,7 +38,7 @@ interface MeteredPlatformFixture {
   name: string;
   url: (handle: string) => string;
   title: (handle: string) => string;
-  extendKind: "twitter" | "instagram";
+  extendKind: string;
   // The vendor doubles' article titles template the handle with this noun.
   articleNoun: string;
   maxHandleLength: number;
@@ -49,7 +49,7 @@ const PLATFORMS: MeteredPlatformFixture[] = [
     name: "twitter",
     url: (handle) => `https://x.com/${handle}`,
     title: (handle) => `X @${handle} posts`,
-    extendKind: "twitter",
+    extendKind: "user",
     articleNoun: "tweet",
     maxHandleLength: 15,
   },
@@ -57,7 +57,7 @@ const PLATFORMS: MeteredPlatformFixture[] = [
     name: "instagram",
     url: (handle) => `https://www.instagram.com/${handle}`,
     title: (handle) => `Instagram @${handle} posts`,
-    extendKind: "instagram",
+    extendKind: "user",
     articleNoun: "post",
     maxHandleLength: 30,
   },
@@ -160,7 +160,9 @@ for (const platform of PLATFORMS) {
         // 1-minute feeds every 30-90s), then flip the vendor double to also
         // serve a second article with its own canonical id.
         await page.waitForTimeout(120_000);
-        await page.request.post(vendorMockExtendUrl(platform.extendKind, handle));
+        await page.request.post(
+          vendorMockExtendUrl(platform.name, platform.extendKind, handle),
+        );
 
         // The new article is delivered to the mocked Discord channel, surfaced
         // through the feed's delivery history. The delivery-history table

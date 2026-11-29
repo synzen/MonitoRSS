@@ -252,7 +252,7 @@ test.describe("Platform reddit feed pipeline", () => {
       // feeds every 30-90s), then flip the vendor double to also serve a
       // second post with its own canonical id.
       await page.waitForTimeout(120_000);
-      await page.request.post(vendorMockExtendUrl("subreddit", name));
+      await page.request.post(vendorMockExtendUrl("reddit", "subreddit", name));
 
       // The new post is delivered to the mocked Discord channel, surfaced
       // through the feed's delivery history. The delivery-history table

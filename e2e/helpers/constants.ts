@@ -45,15 +45,16 @@ export const MOCK_DISCORD_SERVER_PORT = e2ePort("E2E_MOCK_DISCORD_PORT", 3002);
 // at this server via PLATFORM_SOURCE_PROVIDER_BASE_URL in
 // docker-compose.e2e.yml and drive its extend control hooks.
 export const VENDOR_MOCK_SERVER_PORT = e2ePort("E2E_VENDOR_MOCK_PORT", 3007);
+// The package's mock-vendor mounts every platform double's extend control hook
+// at /{platform}/{identityKind}/{value}/extend (twitter + instagram doubles:
+// user, reddit double: subreddit), so callers pass the pair matching the
+// double they drive and a package adding a platform double needs no edit here.
 export const vendorMockExtendUrl = (
-  kind: "twitter" | "subreddit" | "instagram",
+  platform: string,
+  identityKind: string,
   value: string,
 ) =>
-  kind === "twitter"
-    ? `http://localhost:${VENDOR_MOCK_SERVER_PORT}/twitter/user/${value}/extend`
-    : kind === "instagram"
-      ? `http://localhost:${VENDOR_MOCK_SERVER_PORT}/instagram/user/${value}/extend`
-      : `http://localhost:${VENDOR_MOCK_SERVER_PORT}/reddit/subreddit/${value}/extend`;
+  `http://localhost:${VENDOR_MOCK_SERVER_PORT}/${platform}/${identityKind}/${value}/extend`;
 
 // Mock Reddit OAuth + authenticated-feed server. The backend (in Docker) and the
 // browser popup both reach it via host.docker.internal (see docker-compose.e2e.yml
