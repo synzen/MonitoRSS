@@ -156,5 +156,30 @@ test.describe("Message Builder layout", () => {
     const previewBoxBeforeProblemsScroll = await boxOf(previewPanel);
     await wheelScrollToBottom(page.locator("#problems-content"));
     expectSameBox(await boxOf(previewPanel), previewBoxBeforeProblemsScroll);
+
+    // The preview column itself must scroll when its content outgrows the space
+    // left by the expanded problems panel. A clipped preview wrapper used to
+    // swallow the overflow here, leaving the bottom of the preview unreachable.
+    await tree.getByRole("treeitem", { name: "Text Display" }).first().click();
+    await page
+      .getByRole("textbox", { name: "Text Content" })
+      .fill("Long preview content. ".repeat(120));
+
+    const previewColumnOverflows = () =>
+      previewPanel.evaluate((element) => element.scrollHeight > element.clientHeight);
+    await expect.poll(previewColumnOverflows, { timeout: 15000 }).toBe(true);
+
+    // Wheel near the top of the column, over the article banner rather than the
+    // message box, so the wheel isn't consumed by the preview's own inner
+    // scrollbar and the column itself takes the scroll.
+    const previewBoxForScroll = await boxOf(previewPanel);
+    await page.mouse.move(
+      previewBoxForScroll.x + previewBoxForScroll.width / 2,
+      previewBoxForScroll.y + 24,
+    );
+    await page.mouse.wheel(0, previewBoxForScroll.height * 2);
+    await expect
+      .poll(() => previewPanel.evaluate((element) => element.scrollTop), { timeout: 5000 })
+      .toBeGreaterThan(0);
   });
 });
