@@ -70,6 +70,7 @@ export enum ProductFeature {
   CustomPlaceholders = "Custom Placeholders",
   RefreshRate = "Refresh Rate",
   ExternalProperties = "External Properties",
+  PremiumFeeds = "Premium Feeds",
 }
 
 export interface TierFeature {
@@ -101,6 +102,7 @@ export const TIER_CONFIGS: TierConfig[] = [
         enabled: true,
       },
       { name: ProductFeature.RefreshRate, description: "2 minute refresh rate", enabled: true },
+      { name: ProductFeature.PremiumFeeds, description: "2 premium feeds", enabled: true },
     ],
   },
   {

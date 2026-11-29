@@ -40,6 +40,12 @@ import {
   DialogCloseTrigger,
 } from "@/components/ui/dialog";
 import { WorkspacePanel, FeatureRow } from "./WorkspacePanel";
+import {
+  FeatureInfoPopover,
+  PERSONAL_PREMIUM_FEED_COUNT,
+  PREMIUM_FEEDS_INFO_BODY,
+  PREMIUM_FEEDS_INFO_TITLE,
+} from "@/shared/workspaceCapacity";
 import type { PricingDialogTarget } from "../../contexts/PricingDialogContext";
 
 interface Props {
@@ -57,13 +63,22 @@ const REGION_FOR_YOU_LABEL = "For you";
 const REGION_FOR_TEAM_LABEL = "For your team, or a bigger you";
 const PERSONAL_FEED_COUNT = 35;
 
-const PERSONAL_FEATURES: Array<{ label: string; included: boolean }> = [
+const PERSONAL_FEATURES: Array<{
+  label: string;
+  included: boolean;
+  info?: { title: string; body: string };
+}> = [
   { label: `Track ${PERSONAL_FEED_COUNT} feeds`, included: true },
   {
     label: `${PAID_DAILY_ARTICLE_LIMIT.toLocaleString()} articles per day, per feed`,
     included: true,
   },
   { label: PAID_REFRESH_LABEL, included: true },
+  {
+    label: `${PERSONAL_PREMIUM_FEED_COUNT} premium feeds`,
+    included: true,
+    info: { title: PREMIUM_FEEDS_INFO_TITLE, body: PREMIUM_FEEDS_INFO_BODY },
+  },
   { label: "Branded message delivery", included: true },
   { label: "Custom placeholders", included: true },
 ];
@@ -426,6 +441,7 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
                                 <FeatureRow included>{FREE_REFRESH_LABEL}</FeatureRow>
                                 <FeatureRow included={false}>Branded message delivery</FeatureRow>
                                 <FeatureRow included={false}>Custom placeholders</FeatureRow>
+                                <FeatureRow included={false}>Premium feeds</FeatureRow>
                               </Stack>
                               {isOnFreePlan && (
                                 <Button width="100%" variant="outline" aria-disabled>
@@ -456,7 +472,15 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
                               <Stack as="ul" listStyleType="none" gap={2}>
                                 {PERSONAL_FEATURES.map((f) => (
                                   <FeatureRow key={f.label} included={f.included}>
-                                    {f.label}
+                                    <HStack as="span" gap={1} align="center">
+                                      <span>{f.label}</span>
+                                      {f.info && (
+                                        <FeatureInfoPopover
+                                          title={f.info.title}
+                                          body={f.info.body}
+                                        />
+                                      )}
+                                    </HStack>
                                   </FeatureRow>
                                 ))}
                               </Stack>
