@@ -310,10 +310,11 @@ export class PaddleWebhooksService {
         }
       }
 
-      const workspace = await this.deps.workspaceRepository.upsertPaddleCustomer(
-        workspaceId,
-        { ...paddleCustomer, email: workspaceBillingEmail },
-      );
+      const workspace =
+        await this.deps.workspaceRepository.upsertPaddleCustomer(workspaceId, {
+          ...paddleCustomer,
+          email: workspaceBillingEmail,
+        });
 
       if (!workspace) {
         // Deleted between the existence check above and this write; ack as well.
@@ -327,9 +328,15 @@ export class PaddleWebhooksService {
       if (workspace.pendingCapacityGrant) {
         const authoritativeLimit = useBenefits.maxUserFeeds;
         if (authoritativeLimit >= workspace.pendingCapacityGrant.feeds) {
-          await this.deps.workspaceRepository.clearPendingCapacityGrant(workspaceId);
-        } else if (workspace.pendingCapacityGrant.expiresAt.getTime() <= Date.now()) {
-          await this.deps.workspaceRepository.clearPendingCapacityGrant(workspaceId);
+          await this.deps.workspaceRepository.clearPendingCapacityGrant(
+            workspaceId,
+          );
+        } else if (
+          workspace.pendingCapacityGrant.expiresAt.getTime() <= Date.now()
+        ) {
+          await this.deps.workspaceRepository.clearPendingCapacityGrant(
+            workspaceId,
+          );
         }
       }
 
@@ -420,7 +427,9 @@ export class PaddleWebhooksService {
     if (workspace) {
       // A cancelled subscription loses the courtesy grant; over-capacity policy follows
       if (workspace.pendingCapacityGrant) {
-        await this.deps.workspaceRepository.clearPendingCapacityGrant(workspace.id);
+        await this.deps.workspaceRepository.clearPendingCapacityGrant(
+          workspace.id,
+        );
       }
 
       await this.enforceWorkspaceFeedLimits(workspace.id);

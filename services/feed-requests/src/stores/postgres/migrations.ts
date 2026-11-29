@@ -125,7 +125,8 @@ export const MIGRATIONS: Migration[] = [
       await client.query(`DROP INDEX IF EXISTS idx_req_latest_body;`);
     },
   },
-];
+]
+
 
 function toMigration(legacy: LegacyMigration): Migration {
   return {

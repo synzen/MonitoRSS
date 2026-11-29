@@ -762,7 +762,10 @@ const MessageBuilderContent: React.FC = () => {
                         Discord Message Preview
                       </Text>
                     </Box>
-                    <Box flex={1} minH={MIN_PREVIEW_HEIGHT} overflow="hidden">
+                    {/* Clipping here would swallow the overflow: a clipped child
+                        contributes no scrollable overflow, so the scroll box above
+                        could never scroll when the preview outgrows the viewport. */}
+                    <Box flex={1} minH={MIN_PREVIEW_HEIGHT}>
                       <DiscordMessagePreview
                         maxHeight={isProblemsCollapsed ? "none" : undefined}
                         onResolvedMessages={setResolvedMessages}

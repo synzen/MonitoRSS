@@ -39,6 +39,23 @@ export const MONGO_URI = `mongodb://127.0.0.1:${e2ePort("E2E_MONGO_PORT", 27019)
 export const E2E_POSTGRES_URI = `postgres://postgres:postgres@127.0.0.1:${e2ePort("E2E_POSTGRES_PORT", 5433)}/feedrequests`;
 export const MOCK_DISCORD_SERVER_PORT = e2ePort("E2E_MOCK_DISCORD_PORT", 3002);
 
+// The platform vendor doubles (the vendor APIs' response shapes) live in
+// the private package's mock-vendor export, so vendor API shapes never leak
+// into this repo. The gated platform specs (E2E_PLATFORM=1) point feed-requests
+// at this server via PLATFORM_SOURCE_PROVIDER_BASE_URL in
+// docker-compose.e2e.yml and drive its extend control hooks.
+export const VENDOR_MOCK_SERVER_PORT = e2ePort("E2E_VENDOR_MOCK_PORT", 3007);
+// The package's mock-vendor mounts every platform double's extend control hook
+// at /{platform}/{identityKind}/{value}/extend (twitter + instagram doubles:
+// user, reddit double: subreddit), so callers pass the pair matching the
+// double they drive and a package adding a platform double needs no edit here.
+export const vendorMockExtendUrl = (
+  platform: string,
+  identityKind: string,
+  value: string,
+) =>
+  `http://localhost:${VENDOR_MOCK_SERVER_PORT}/${platform}/${identityKind}/${value}/extend`;
+
 // Mock Reddit OAuth + authenticated-feed server. The backend (in Docker) and the
 // browser popup both reach it via host.docker.internal (see docker-compose.e2e.yml
 // BACKEND_API_REDDIT_* env vars).

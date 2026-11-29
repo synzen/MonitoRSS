@@ -109,14 +109,26 @@ function createMockDeps() {
     incrementUrlCount: mock.fn<any>(),
   };
 
+  const platformUrlMatcher = mock.fn<any>(() => false);
+  const platformUrlResolver = mock.fn<any>(() => null);
+
   const deps: HttpAppDeps = {
     apiKey: API_KEY,
     feedFetcher: feedFetcher as never,
     partitionedRequestsStore: partitionedRequestsStore as never,
     hostRateLimiter: hostRateLimiter as never,
+    isPlatformUrl: platformUrlMatcher as never,
+    resolvePlatformUrl: platformUrlResolver as never,
   };
 
-  return { deps, feedFetcher, partitionedRequestsStore, hostRateLimiter };
+  return {
+    deps,
+    feedFetcher,
+    partitionedRequestsStore,
+    hostRateLimiter,
+    platformUrlMatcher,
+    platformUrlResolver,
+  };
 }
 
 describe('HTTP app', () => {
@@ -471,6 +483,22 @@ describe('HTTP app', () => {
       });
 
       assert.strictEqual(res.statusCode, 400);
+    });
+
+    it('returns a plain FETCH_ERROR for non-platform URLs', async () => {
+      mocks.feedFetcher.getLatestRequest.mock.mockImplementation(async () =>
+        createMockRequest(RequestStatus.FETCH_ERROR, new Date()),
+      );
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: { url },
+      });
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.deepStrictEqual(res.json(), { requestStatus: 'FETCH_ERROR' });
     });
 
     it('coerces any present boolean field like the pre-migration pipe', async () => {
@@ -865,4 +893,126 @@ describe('HTTP app', () => {
       assert.deepStrictEqual(res.json(), { requestStatus: 'FETCH_ERROR' });
     });
   });
+
+  describe('POST /v1/platform/classify-urls', () => {
+    it('rejects requests without the api key', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/classify-urls',
+        payload: { urls: [url] },
+      });
+
+      assert.strictEqual(res.statusCode, 403);
+    });
+
+    it('rejects invalid bodies with a 400 message list', async () => {
+      for (const payload of [
+        {},
+        { urls: [] },
+        { urls: [''] },
+        { urls: 'not-an-array' },
+        { urls: Array.from({ length: 501 }, () => url) },
+      ]) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/v1/platform/classify-urls',
+          headers: { 'api-key': API_KEY },
+          payload,
+        });
+
+        assert.strictEqual(res.statusCode, 400, JSON.stringify(payload));
+        assert.ok(Array.isArray(res.json().message));
+      }
+    });
+
+    it('returns per-URL booleans aligned with the input order', async () => {
+      mocks.platformUrlMatcher.mock.mockImplementation(
+        (u: string) => new URL(u).hostname === 'www.reddit.com',
+      );
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/classify-urls',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          urls: [
+            'https://www.reddit.com/r/javascript',
+            'https://example.com/feed.xml',
+            'https://www.reddit.com/user/spez',
+          ],
+        },
+      });
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.deepStrictEqual(res.json(), {
+        results: [true, false, true],
+      });
+      assert.strictEqual(mocks.platformUrlMatcher.mock.callCount(), 3);
+    });
+  });
+
+  describe('POST /v1/platform/resolve-urls', () => {
+    it('rejects requests without the api key', async () => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/resolve-urls',
+        payload: { urls: [url] },
+      });
+
+      assert.strictEqual(res.statusCode, 403);
+    });
+
+    it('rejects invalid bodies with a 400 message list', async () => {
+      for (const payload of [
+        {},
+        { urls: [] },
+        { urls: [''] },
+        { urls: 'not-an-array' },
+        { urls: Array.from({ length: 501 }, () => url) },
+      ]) {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/v1/platform/resolve-urls',
+          headers: { 'api-key': API_KEY },
+          payload,
+        });
+
+        assert.strictEqual(res.statusCode, 400, JSON.stringify(payload));
+        assert.ok(Array.isArray(res.json().message));
+      }
+    });
+
+    it('returns per-URL canonical forms aligned with the input order', async () => {
+      mocks.platformUrlResolver.mock.mockImplementation((u: string) =>
+        new URL(u).hostname === 'www.reddit.com'
+          ? `https://www.reddit.com/r/javascript`
+          : null,
+      );
+
+      const res = await app.inject({
+        method: 'POST',
+        url: '/v1/platform/resolve-urls',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          urls: [
+            'https://www.reddit.com/r/javascript.rss',
+            'https://example.com/feed.xml',
+            'https://www.reddit.com/user/spez',
+          ],
+        },
+      });
+
+      assert.strictEqual(res.statusCode, 200);
+      assert.deepStrictEqual(res.json(), {
+        results: [
+          'https://www.reddit.com/r/javascript',
+          null,
+          'https://www.reddit.com/r/javascript',
+        ],
+      });
+      assert.strictEqual(mocks.platformUrlResolver.mock.callCount(), 3);
+    });
+  });
+
+
 });
