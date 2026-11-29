@@ -168,15 +168,13 @@ describe("WorkspacePanel price announcer", () => {
   it("advertises the premium feed range with a keyboard-accessible info popover", async () => {
     renderPanel();
 
-    expect(screen.getByText("5-140 premium feeds")).toBeInTheDocument();
+    expect(screen.getByText("From 5 to 140 premium feeds")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /about premium feeds/i }));
 
     expect(
-      await screen.findByText(/currently supported: twitter\/x and instagram/i),
+      await screen.findByText(/track twitter\/x and instagram profiles/i),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/allowance scales with workspace capacity: 5 premium feeds at 70, up to 140 at 2,000/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/allowance follows your capacity/)).toBeInTheDocument();
   });
 });

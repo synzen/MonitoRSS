@@ -12,8 +12,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { EXTERNAL_PROPERTIES_MAX_ARTICLES } from "@/constants/externalPropertiesMaxArticles";
-import { WORKSPACE_MAX_FEEDS, formatWorkspaceFeedNumber } from "./detents";
-import { WORKSPACE_BASE_FEEDS } from "./useWorkspaceSliderPrice";
 
 // "External properties" is the in-product/jargon name; on the buy screen we lead
 // with the benefit instead of the mechanism. The how-it-works and the (rarely
@@ -28,8 +26,8 @@ const EXTERNAL_PROPERTIES_INFO_BODY =
 // Premium feed allowances mirror PREMIUM_FEED_ALLOWANCES in
 // services/backend-api/src/shared/utils/billing.ts: the personal rung, and the
 // workspace ladder's floor (at the 70-feed base) and ceiling (at 2,000 feeds).
-// The ladder's mid rungs are not advertised; the popover names floor and ceiling
-// only. The landing-page pricing copy echoes these numbers, so change both.
+// The ladder's mid rungs are not advertised. The landing-page pricing copy
+// echoes these numbers, so change both.
 export const PERSONAL_PREMIUM_FEED_COUNT = 2;
 export const WORKSPACE_PREMIUM_FEED_COUNT_MIN = 5;
 export const WORKSPACE_PREMIUM_FEED_COUNT_MAX = 140;
@@ -38,9 +36,9 @@ export const PREMIUM_FEEDS_INFO_TITLE = "Premium feeds";
 // One edit point for the supported-platform list: a new platform is an append
 // here, and both info bodies pick it up.
 const PREMIUM_FEEDS_INFO_PREFIX =
-  "Premium feeds track sources that don't publish RSS feeds. Currently supported: Twitter/X and Instagram.";
-export const PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Paste a profile URL and MonitoRSS delivers new posts to your Discord. Each premium feed counts as one of your feed slots and is checked about once per hour.`;
-export const WORKSPACE_PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Paste a profile URL and MonitoRSS delivers new posts to your Discord. Each one counts as one of the workspace's feed slots and is checked about once per hour. The allowance scales with workspace capacity: ${WORKSPACE_PREMIUM_FEED_COUNT_MIN} premium feeds at ${formatWorkspaceFeedNumber(WORKSPACE_BASE_FEEDS)}, up to ${WORKSPACE_PREMIUM_FEED_COUNT_MAX} at ${formatWorkspaceFeedNumber(WORKSPACE_MAX_FEEDS)}.`;
+  "Track Twitter/X and Instagram profiles without an RSS link.";
+export const PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Each premium feed counts as one of your feed slots and is checked about once per hour.`;
+export const WORKSPACE_PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Each premium feed counts as one of the workspace's feed slots and is checked about once per hour. The allowance follows your capacity.`;
 
 interface WorkspaceFeature {
   label: string;
@@ -62,7 +60,7 @@ export const WORKSPACE_FEATURES: WorkspaceFeature[] = [
   { label: "Everything in Personal" },
   { label: "Add unlimited teammates, free" },
   {
-    label: `${WORKSPACE_PREMIUM_FEED_COUNT_MIN}-${WORKSPACE_PREMIUM_FEED_COUNT_MAX} premium feeds`,
+    label: `From ${WORKSPACE_PREMIUM_FEED_COUNT_MIN} to ${WORKSPACE_PREMIUM_FEED_COUNT_MAX} premium feeds`,
     info: { title: PREMIUM_FEEDS_INFO_TITLE, body: WORKSPACE_PREMIUM_FEEDS_INFO_BODY },
   },
   {

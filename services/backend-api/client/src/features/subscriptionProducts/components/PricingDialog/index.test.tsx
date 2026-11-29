@@ -360,15 +360,13 @@ describe("PricingDialog two-region layout", () => {
     renderDialog();
 
     const forTeam = await screen.findByRole("region", { name: /for your team/i });
-    expect(within(forTeam).getByText("5-140 premium feeds")).toBeInTheDocument();
+    expect(within(forTeam).getByText("From 5 to 140 premium feeds")).toBeInTheDocument();
 
     const infoButton = within(forTeam).getByRole("button", { name: /about premium feeds/i });
     fireEvent.click(infoButton);
 
     expect(
-      await screen.findByText(
-        /allowance scales with workspace capacity: 5 premium feeds at 70, up to 140 at 2,000/,
-      ),
+      await screen.findByText(/allowance follows your capacity/),
     ).toBeInTheDocument();
   });
 
