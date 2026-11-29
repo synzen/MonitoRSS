@@ -160,7 +160,7 @@ const EmbedImage = ({ url }: { url?: string | null }) => {
     // eslint-disable-next-line jsx-a11y/anchor-is-valid
     <a className="embed-thumbnail embed-thumbnail-rich">
       {isVideoMediaUrl(url) ? (
-        <video className="image" role="presentation" src={url} controls />
+        <video className="image" role="presentation" src={url} controls {...{ referrerPolicy: "no-referrer" }} />
       ) : (
         <img
           className="image"
