@@ -118,14 +118,11 @@ export function resolveWorkspaceFeedLimit(
     return null;
   }
 
-  const addonFeeds = workspaceTierSupportsAdditionalFeeds(baseTier.productKey)
-    ? items
-        .filter(
-          (item) =>
-            item.productKey === SubscriptionProductKey.Tier3AdditionalFeed,
-        )
-        .reduce((sum, item) => sum + item.quantity, 0)
-    : 0;
+  const addonFeeds = items
+    .filter(
+      (item) => item.productKey === SubscriptionProductKey.Tier3AdditionalFeed,
+    )
+    .reduce((sum, item) => sum + item.quantity, 0);
 
   return baseLimit + addonFeeds;
 }

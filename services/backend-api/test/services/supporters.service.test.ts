@@ -88,7 +88,7 @@ describe("SupportersService", { concurrency: true }, () => {
   });
 
   describe("getWorkspaceBenefits (billing enabled)", () => {
-    it("clamps a stored legacy Tier 2 feed allowance to the Tier 2 base", async () => {
+    it("honors a stored legacy Tier 2 add-on allowance", async () => {
       const ctx = harness.createContext({
         config: {
           BACKEND_API_PADDLE_KEY: "test-paddle-key",
@@ -135,7 +135,7 @@ describe("SupportersService", { concurrency: true }, () => {
 
       const benefits = await ctx.service.getWorkspaceBenefits(workspace.id);
 
-      assert.strictEqual(benefits.maxFeeds, 70);
+      assert.strictEqual(benefits.maxFeeds, 100);
       assert.strictEqual(
         benefits.premiumFeedBaseTier,
         SubscriptionProductKey.Tier2,

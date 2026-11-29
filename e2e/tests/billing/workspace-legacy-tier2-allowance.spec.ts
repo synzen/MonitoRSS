@@ -16,7 +16,7 @@ async function waitForAuthenticatedApp(page: Page): Promise<void> {
 // Billing-enabled backend: the e2e-web project intentionally blanks Paddle so
 // workspaces use the self-host operator cap instead of subscription benefits.
 test.describe("Workspace legacy Tier 2 allowance", () => {
-  test("clamps a stored add-on allowance to the current Tier 2 base", async ({ page }) => {
+  test("honors a stored add-on allowance on a legacy Tier 2 subscription", async ({ page }) => {
     test.setTimeout(60_000);
 
     await page.goto("/feeds");
@@ -49,7 +49,7 @@ test.describe("Workspace legacy Tier 2 allowance", () => {
     await expect(modal.getByRole("heading", { name: "Add a Feed" })).toBeVisible({
       timeout: 15000,
     });
-    await expect(modal.getByText("Feed Limit: 0/70")).toBeVisible({
+    await expect(modal.getByText("Feed Limit: 0/100")).toBeVisible({
       timeout: 15000,
     });
     await expect(modal.getByText("Premium Feed Limit: 0/5")).toBeVisible();

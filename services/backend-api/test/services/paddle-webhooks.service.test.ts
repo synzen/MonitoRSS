@@ -620,7 +620,7 @@ describe("PaddleWebhooksService", { concurrency: true }, () => {
       );
     });
 
-    it("does not grant a Tier 2 subscription an add-on capacity", async () => {
+    it("grants a Tier 2 subscription its add-on capacity", async () => {
       const ctx = harness.createContext({
         paddleService: {
           getProduct: async (productId: string) => ({
@@ -654,11 +654,16 @@ describe("PaddleWebhooksService", { concurrency: true }, () => {
       );
       assert.strictEqual(
         supporter?.paddleCustomer?.subscription?.benefits.maxUserFeeds,
-        70,
+        80,
       );
       assert.deepStrictEqual(
         supporter?.paddleCustomer?.subscription?.addons,
-        [],
+        [
+          {
+            key: SubscriptionProductKey.Tier3AdditionalFeed,
+            quantity: 10,
+          },
+        ],
       );
     });
 

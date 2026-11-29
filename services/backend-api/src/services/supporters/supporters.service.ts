@@ -29,10 +29,7 @@ import type {
 } from "./types";
 import type { GuildSubscriptionFormatted } from "../guild-subscriptions/types";
 import logger from "../../infra/logger";
-import {
-  isBillingEnabled,
-  WORKSPACE_TIER_FEED_LIMITS,
-} from "../../shared/utils/billing";
+import { isBillingEnabled } from "../../shared/utils/billing";
 
 export interface SupportersServiceDeps {
   config: Config;
@@ -485,9 +482,8 @@ export class SupportersService {
    * member's personal supporter perks. Resolves three ways:
    *
    * 1. Billing enabled + the workspace's own Paddle subscription grants
-   *    benefits → the subscription's stored tier benefits. Tier 2 is fixed at
-   *    its base allowance, while Tier 3 add-ons are folded into maxUserFeeds by
-   *    the webhook handler.
+   *    benefits → the subscription's stored tier benefits (add-on quantity is
+   *    already folded into maxUserFeeds by the webhook handler).
    * 2. Billing enabled but no benefit-granting subscription → dormant: zero
    *    feeds, no webhooks. Membership/invitations/settings are not gated here;
    *    only feed capacity is.
@@ -533,14 +529,7 @@ export class SupportersService {
       subscription &&
       SupportersService.subscriptionGrantsBenefits(subscription)
     ) {
-      const tierFeedLimit =
-        WORKSPACE_TIER_FEED_LIMITS[
-          subscription.productKey as keyof typeof WORKSPACE_TIER_FEED_LIMITS
-        ];
-      const subscriptionMaxFeeds =
-        subscription.productKey === SubscriptionProductKey.Tier2
-          ? tierFeedLimit
-          : subscription.benefits.maxUserFeeds;
+      const subscriptionMaxFeeds = subscription.benefits.maxUserFeeds;
       const effectiveMaxFeeds = isGrantLive
         ? Math.max(subscriptionMaxFeeds, grant.feeds)
         : subscriptionMaxFeeds;

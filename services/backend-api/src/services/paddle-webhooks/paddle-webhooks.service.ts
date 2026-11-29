@@ -3,7 +3,6 @@ import logger from "../../infra/logger";
 import {
   WORKSPACE_BASE_TIER_KEYS,
   WORKSPACE_TIER_FEED_LIMITS,
-  workspaceTierSupportsAdditionalFeeds,
 } from "../../shared/utils/billing";
 import {
   SubscriptionProductKey,
@@ -189,13 +188,9 @@ export class PaddleWebhooksService {
       event.data.customer_id,
     );
 
-    const extraFeedsToAdd = workspaceTierSupportsAdditionalFeeds(
-      topLevelBenefitsProductKey,
-    )
-      ? subscriptionItemsWithProduct.find(
-          (p) => p.product.id === SubscriptionProductKey.Tier3AdditionalFeed,
-        )?.item.quantity
-      : undefined;
+    const extraFeedsToAdd = subscriptionItemsWithProduct.find(
+      (p) => p.product.id === SubscriptionProductKey.Tier3AdditionalFeed,
+    )?.item.quantity;
 
     const benefits = BENEFITS_BY_TIER[topLevelBenefitsProductKey];
 

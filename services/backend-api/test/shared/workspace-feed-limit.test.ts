@@ -49,7 +49,7 @@ describe("resolveWorkspaceFeedLimit", () => {
     );
   });
 
-  it("does not grant add-on feeds to a Tier 2 base", () => {
+  it("grants add-on feeds to a Tier 2 base", () => {
     assert.strictEqual(
       resolveWorkspaceFeedLimit([
         { productKey: SubscriptionProductKey.Tier2, quantity: 1 },
@@ -58,7 +58,7 @@ describe("resolveWorkspaceFeedLimit", () => {
           quantity: 30,
         },
       ]),
-      WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier2],
+      WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier2] + 30,
     );
   });
 

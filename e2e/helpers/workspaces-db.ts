@@ -479,7 +479,7 @@ export async function seedWorkspaceWithMembershipsInDb(input: {
   // default, which surfaces as needsBilling when billing is enabled).
   withActiveSubscription?: boolean;
   // Simulates a pre-ladder Tier 2 subscription whose stored benefits included
-  // add-on capacity. Tier 2 add-ons are now ignored by billing reads.
+  // add-on capacity. Billing reads honor the stored allowance.
   legacyTier2AddonQuantity?: number;
 }): Promise<{ workspaceId: string; slug: string }> {
   return withDb(async (db) => {
