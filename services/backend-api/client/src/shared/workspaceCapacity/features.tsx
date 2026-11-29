@@ -25,12 +25,39 @@ const EXTERNAL_PROPERTIES_INFO_BODY =
 
 // Premium feed allowances mirror PREMIUM_FEED_ALLOWANCES in
 // services/backend-api/src/shared/utils/billing.ts: the personal rung, and the
-// workspace ladder's floor (at the 70-feed base) and ceiling (at 2,000 feeds).
-// The ladder's mid rungs are not advertised. The landing-page pricing copy
-// echoes these numbers, so change both.
+// workspace ladder mapping capacity detents to premium slots. The landing-page
+// pricing page mirrors the ladder too, so change both.
 export const PERSONAL_PREMIUM_FEED_COUNT = 2;
-export const WORKSPACE_PREMIUM_FEED_COUNT_MIN = 5;
-export const WORKSPACE_PREMIUM_FEED_COUNT_MAX = 140;
+const WORKSPACE_PREMIUM_FEED_LADDER = [
+  { capacity: 70, premiumFeeds: 5 },
+  { capacity: 140, premiumFeeds: 10 },
+  { capacity: 300, premiumFeeds: 20 },
+  { capacity: 500, premiumFeeds: 35 },
+  { capacity: 1000, premiumFeeds: 70 },
+  { capacity: 2000, premiumFeeds: 140 },
+] as const;
+
+/**
+ * The premium slots included at a workspace capacity: the largest ladder rung
+ * at or below it, mirroring resolveWorkspacePremiumAllowance's ladder walk.
+ */
+export const resolveWorkspacePremiumFeeds = (capacity: number) => {
+  const clamped = Math.min(
+    WORKSPACE_PREMIUM_FEED_LADDER[WORKSPACE_PREMIUM_FEED_LADDER.length - 1].capacity,
+    Math.max(WORKSPACE_PREMIUM_FEED_LADDER[0].capacity, capacity),
+  );
+
+  return (
+    [...WORKSPACE_PREMIUM_FEED_LADDER]
+      .reverse()
+      .find((rung) => rung.capacity <= clamped)?.premiumFeeds ??
+    WORKSPACE_PREMIUM_FEED_LADDER[0].premiumFeeds
+  );
+};
+
+export const WORKSPACE_PREMIUM_FEED_COUNT_MIN = WORKSPACE_PREMIUM_FEED_LADDER[0].premiumFeeds;
+export const WORKSPACE_PREMIUM_FEED_COUNT_MAX =
+  WORKSPACE_PREMIUM_FEED_LADDER[WORKSPACE_PREMIUM_FEED_LADDER.length - 1].premiumFeeds;
 
 export const PREMIUM_FEEDS_INFO_TITLE = "Premium feeds";
 // One edit point for the supported-platform list: a new platform is an append

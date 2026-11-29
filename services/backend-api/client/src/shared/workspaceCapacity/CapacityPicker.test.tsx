@@ -41,6 +41,23 @@ describe("CapacityPicker", () => {
     expect(normalizeWorkspaceCapacity(200)).toBe(200);
   });
 
+  it("shows the premium feed allowance for the selected capacity, including custom", async () => {
+    const user = userEvent.setup();
+    renderPicker();
+
+    expect(screen.getByText("Includes 5 premium feeds.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "140 feeds" }));
+    expect(screen.getByText("Includes 10 premium feeds.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: "Custom" }));
+    const input = screen.getByRole("spinbutton", { name: /or enter an exact/i });
+    await user.clear(input);
+    await user.type(input, "1100");
+    await user.tab();
+    expect(screen.getByText("Includes 70 premium feeds.")).toBeInTheDocument();
+  });
+
   it("offers presets in one labelled keyboard-operable radio group", async () => {
     const user = userEvent.setup();
     renderPicker();

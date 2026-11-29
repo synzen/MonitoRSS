@@ -6,7 +6,9 @@ import {
   WORKSPACE_MAX_FEEDS,
   WORKSPACE_MIN_FEEDS,
   formatWorkspaceFeedCount,
+  formatWorkspaceFeedNumber,
 } from "./detents";
+import { resolveWorkspacePremiumFeeds } from "./features";
 
 const rangeMessage = `Choose a whole number from ${WORKSPACE_MIN_FEEDS} to ${new Intl.NumberFormat().format(WORKSPACE_MAX_FEEDS)} feeds.`;
 
@@ -188,6 +190,9 @@ export const CapacityPicker = ({
           </Stack>
         </Box>
       )}
+      <Text fontSize="sm" color="fg.muted">
+        Includes {formatWorkspaceFeedNumber(resolveWorkspacePremiumFeeds(value))} premium feeds.
+      </Text>
     </Stack>
   );
 };
