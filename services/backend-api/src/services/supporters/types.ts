@@ -22,7 +22,9 @@ export interface FeedBenefits {
   maxFeeds: number;
   maxDailyArticles: number;
   refreshRateSeconds: number;
-  premiumFeedBaseTier: string | null;
+  // Premium-feed slot count the scope's paid plan resolves to, already
+  // tier-aware (Tier 2 stays pinned to its base rung).
+  premiumFeedAllowance: number;
   // Whether the scope has a paid plan behind it: a personal subscription or
   // Patreon pledge for personal scopes, an active subscription for workspaces.
   isSupporter: boolean;

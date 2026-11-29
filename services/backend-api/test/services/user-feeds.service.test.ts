@@ -423,7 +423,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
           });
         }
 
-        // ceil(140 * 0.07) = 10: the 11th slot is beyond the allowance.
+        // The 140 rung allows 10 premium feeds: the 11th slot is beyond it.
         await assert.rejects(
           ctx.service.addFeed(
             { discordUserId: ctx.discordUserId, userAccessToken: "token" },

@@ -136,10 +136,9 @@ describe("SupportersService", { concurrency: true }, () => {
       const benefits = await ctx.service.getWorkspaceBenefits(workspace.id);
 
       assert.strictEqual(benefits.maxFeeds, 100);
-      assert.strictEqual(
-        benefits.premiumFeedBaseTier,
-        SubscriptionProductKey.Tier2,
-      );
+      // Tier 2 stays pinned to its base premium rung even though the add-on
+      // raised the ordinary feed count to 100.
+      assert.strictEqual(benefits.premiumFeedAllowance, 5);
       assert.strictEqual(benefits.isSupporter, true);
       assert.strictEqual(benefits.dormant, false);
     });
@@ -199,7 +198,7 @@ describe("SupportersService", { concurrency: true }, () => {
         maxFeeds: 0,
         maxDailyArticles: 50,
         refreshRateSeconds: 600,
-        premiumFeedBaseTier: null,
+        premiumFeedAllowance: 0,
         isSupporter: false,
         allowWebhooks: false,
         dormant: true,

@@ -93,38 +93,22 @@ describe("resolveWorkspaceFeedLimit", () => {
 describe("resolveWorkspacePremiumAllowance", () => {
   it("maps the complete premium-feed ladder", () => {
     const cases = [
-      [70, SubscriptionProductKey.Tier2, 5],
-      [140, SubscriptionProductKey.Tier3, 10],
-      [300, SubscriptionProductKey.Tier3, 20],
-      [500, SubscriptionProductKey.Tier3, 35],
-      [1000, SubscriptionProductKey.Tier3, 70],
-      [2000, SubscriptionProductKey.Tier3, 140],
+      [70, 5],
+      [140, 10],
+      [300, 20],
+      [500, 35],
+      [1000, 70],
+      [2000, 140],
     ] as const;
 
-    for (const [totalFeeds, baseTier, expected] of cases) {
-      assert.strictEqual(
-        resolveWorkspacePremiumAllowance({ totalFeeds, baseTier }),
-        expected,
-      );
+    for (const [totalFeeds, expected] of cases) {
+      assert.strictEqual(resolveWorkspacePremiumAllowance(totalFeeds), expected);
     }
-  });
-
-  it("keeps Tier 2 on its fixed rung even when a legacy add-on increases total feeds", () => {
-    assert.strictEqual(
-      resolveWorkspacePremiumAllowance({
-        totalFeeds: 500,
-        baseTier: SubscriptionProductKey.Tier2,
-      }),
-      5,
-    );
   });
 
   it("uses the largest configured rung for capacities above the ladder", () => {
     assert.strictEqual(
-      resolveWorkspacePremiumAllowance({
-        totalFeeds: 2500,
-        baseTier: SubscriptionProductKey.Tier3,
-      }),
+      resolveWorkspacePremiumAllowance(2500),
       PREMIUM_FEED_ALLOWANCES.workspace[
         PREMIUM_FEED_ALLOWANCES.workspace.length - 1
       ]!.premiumSlots,

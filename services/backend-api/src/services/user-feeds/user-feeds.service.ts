@@ -23,8 +23,6 @@ import { getEffectiveRefreshRateSeconds } from "../../shared/utils/get-effective
 import {
   DISABLED_CODES_FOR_EXCEEDED_FEED_LIMITS,
   isBillingEnabled,
-  PREMIUM_FEED_ALLOWANCES,
-  resolveWorkspacePremiumAllowance,
 } from "../../shared/utils/billing";
 import {
   BannedFeedException,
@@ -221,12 +219,9 @@ export class UserFeedsService {
     isSupporter: boolean;
     ownerDiscordUserId: string;
     workspaceId?: string;
-    // The scope's total feed limit from the resolved benefits; only read for
-    // workspace scope, where it selects the premium allowance rung.
-    workspaceFeedLimit: number;
-    // The workspace subscription's base product. Tier 2 stays on its fixed
-    // premium rung even if a legacy subscription carries add-on feeds.
-    workspaceBaseTier?: string | null;
+    // The premium-feed slot count from the resolved benefits, already
+    // tier-aware (personal constant or the workspace's ladder rung).
+    premiumFeedAllowance: number;
     // Set when re-URLing an existing platform feed: its slot is already
     // counted, so the swap must not count as an additional feed.
     replacesPlatformFeed?: boolean;
@@ -269,12 +264,7 @@ export class UserFeedsService {
           scopedPlatformUrls.has(url) && appliesPremiumRefreshRateFloor(url)
         );
       }).length - (input.replacesPlatformFeed ? 1 : 0);
-    const allowance = input.workspaceId
-      ? resolveWorkspacePremiumAllowance({
-          totalFeeds: input.workspaceFeedLimit,
-          baseTier: input.workspaceBaseTier,
-        })
-      : PREMIUM_FEED_ALLOWANCES.personal;
+    const allowance = input.premiumFeedAllowance;
 
     if (used >= allowance) {
       throw new PremiumFeedsLimitReachedException(
@@ -450,8 +440,7 @@ export class UserFeedsService {
         isSupporter: feedBenefits.isSupporter,
         ownerDiscordUserId: discordUserId,
         workspaceId,
-        workspaceFeedLimit: maxFeeds,
-        workspaceBaseTier: feedBenefits.premiumFeedBaseTier,
+        premiumFeedAllowance: feedBenefits.premiumFeedAllowance,
       });
     }
 
@@ -477,8 +466,7 @@ export class UserFeedsService {
       isSupporter: feedBenefits.isSupporter,
       ownerDiscordUserId: discordUserId,
       workspaceId,
-      workspaceFeedLimit: maxFeeds,
-      workspaceBaseTier: feedBenefits.premiumFeedBaseTier,
+      premiumFeedAllowance: feedBenefits.premiumFeedAllowance,
     });
 
     if (isRedditFeedUrl(finalUrl)) {
@@ -613,7 +601,7 @@ export class UserFeedsService {
       maxFeeds,
       dormant,
       isSupporter,
-      premiumFeedBaseTier: destinationPremiumFeedBaseTier,
+      premiumFeedAllowance: destinationPremiumFeedAllowance,
     } = await this.deps.supportersService.resolveFeedBenefits({
       workspaceId: destinationWorkspaceId,
       user: { discordUserId: sourceFeed.user.discordUserId },
@@ -657,8 +645,7 @@ export class UserFeedsService {
           isSupporter,
           ownerDiscordUserId: sourceFeed.user.discordUserId,
           workspaceId: destinationWorkspaceId,
-          workspaceFeedLimit: maxFeeds,
-          workspaceBaseTier: destinationPremiumFeedBaseTier,
+          premiumFeedAllowance: destinationPremiumFeedAllowance,
         });
       }
 
@@ -694,8 +681,7 @@ export class UserFeedsService {
       isSupporter,
       ownerDiscordUserId: sourceFeed.user.discordUserId,
       workspaceId: destinationWorkspaceId,
-      workspaceFeedLimit: maxFeeds,
-      workspaceBaseTier: destinationPremiumFeedBaseTier,
+      premiumFeedAllowance: destinationPremiumFeedAllowance,
     });
 
     if (isRedditFeedUrl(finalUrl)) {
@@ -1120,8 +1106,7 @@ export class UserFeedsService {
           isSupporter: urlChangeBenefits.isSupporter,
           ownerDiscordUserId: feed.user.discordUserId,
           workspaceId: feed.workspaceId,
-          workspaceFeedLimit: urlChangeBenefits.maxFeeds,
-          workspaceBaseTier: urlChangeBenefits.premiumFeedBaseTier,
+          premiumFeedAllowance: urlChangeBenefits.premiumFeedAllowance,
           replacesPlatformFeed: this.isMeteredPlatformUrl(
             feed.url,
             new Set([feed.url]),
@@ -1158,8 +1143,7 @@ export class UserFeedsService {
         isSupporter: urlChangeBenefits.isSupporter,
         ownerDiscordUserId: feed.user.discordUserId,
         workspaceId: feed.workspaceId,
-        workspaceFeedLimit: urlChangeBenefits.maxFeeds,
-        workspaceBaseTier: urlChangeBenefits.premiumFeedBaseTier,
+        premiumFeedAllowance: urlChangeBenefits.premiumFeedAllowance,
         replacesPlatformFeed:
           platformUrls.has(feed.url) &&
           appliesPremiumRefreshRateFloor(feed.url),
@@ -1957,8 +1941,7 @@ export class UserFeedsService {
         isSupporter: feedBenefits.isSupporter,
         ownerDiscordUserId: discordUserId,
         workspaceId,
-        workspaceFeedLimit: feedBenefits.maxFeeds,
-        workspaceBaseTier: feedBenefits.premiumFeedBaseTier,
+        premiumFeedAllowance: feedBenefits.premiumFeedAllowance,
         replacesPlatformFeed: replacesFeed
           ? this.isMeteredPlatformUrl(
               replacesFeed.url,

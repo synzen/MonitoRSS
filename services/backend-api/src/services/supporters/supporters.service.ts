@@ -29,7 +29,12 @@ import type {
 } from "./types";
 import type { GuildSubscriptionFormatted } from "../guild-subscriptions/types";
 import logger from "../../infra/logger";
-import { isBillingEnabled } from "../../shared/utils/billing";
+import {
+  isBillingEnabled,
+  PREMIUM_FEED_ALLOWANCES,
+  resolveWorkspacePremiumAllowance,
+  WORKSPACE_TIER_FEED_LIMITS,
+} from "../../shared/utils/billing";
 
 export interface SupportersServiceDeps {
   config: Config;
@@ -498,7 +503,10 @@ export class SupportersService {
     refreshRateSeconds: number;
     // The paid plan that determines the premium-feed allowance. Null for a
     // self-host or courtesy-only workspace with no subscription tier.
-    premiumFeedBaseTier: string | null;
+    // Premium-feed slot count the scope's paid plan resolves to. Tier 2 stays
+    // pinned to its base rung even when legacy add-ons raise the feed count;
+    // self-host and grant-only scopes ladder on their effective feed count.
+    premiumFeedAllowance: number;
     // Whether an active paid subscription backs the workspace (false for
     // self-host instances, where billing is not a construct).
     isSupporter: boolean;
@@ -510,7 +518,9 @@ export class SupportersService {
         maxFeeds: this.defaultMaxWorkspaceFeeds ?? Number.MAX_SAFE_INTEGER,
         maxDailyArticles: this.maxDailyArticlesDefault,
         refreshRateSeconds: this.defaultRefreshRateSeconds,
-        premiumFeedBaseTier: null,
+        premiumFeedAllowance: resolveWorkspacePremiumAllowance(
+          this.defaultMaxWorkspaceFeeds ?? Number.MAX_SAFE_INTEGER,
+        ),
         isSupporter: true,
         allowWebhooks: true,
         dormant: false,
@@ -538,7 +548,11 @@ export class SupportersService {
         maxFeeds: effectiveMaxFeeds,
         maxDailyArticles: subscription.benefits.dailyArticleLimit,
         refreshRateSeconds: subscription.benefits.refreshRateSeconds,
-        premiumFeedBaseTier: subscription.productKey,
+        premiumFeedAllowance: resolveWorkspacePremiumAllowance(
+          subscription.productKey === SubscriptionProductKey.Tier2
+            ? WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier2]
+            : effectiveMaxFeeds,
+        ),
         isSupporter: true,
         allowWebhooks: subscription.benefits.allowWebhooks,
         dormant: false,
@@ -550,7 +564,7 @@ export class SupportersService {
         maxFeeds: grant.feeds,
         maxDailyArticles: this.maxDailyArticlesDefault,
         refreshRateSeconds: this.defaultRefreshRateSeconds,
-        premiumFeedBaseTier: null,
+        premiumFeedAllowance: resolveWorkspacePremiumAllowance(grant.feeds),
         isSupporter: true,
         allowWebhooks: true,
         dormant: false,
@@ -561,7 +575,7 @@ export class SupportersService {
       maxFeeds: 0,
       maxDailyArticles: this.maxDailyArticlesDefault,
       refreshRateSeconds: this.defaultRefreshRateSeconds,
-      premiumFeedBaseTier: null,
+      premiumFeedAllowance: 0,
       isSupporter: false,
       allowWebhooks: false,
       dormant: true,
@@ -597,7 +611,7 @@ export class SupportersService {
       maxFeeds: benefits.maxUserFeeds,
       maxDailyArticles: benefits.maxDailyArticles,
       refreshRateSeconds: benefits.refreshRateSeconds,
-      premiumFeedBaseTier: benefits.subscription?.productKey ?? null,
+      premiumFeedAllowance: PREMIUM_FEED_ALLOWANCES.personal,
       allowWebhooks: benefits.isSupporter,
       allowCustomPlaceholders: benefits.allowCustomPlaceholders,
       allowExternalProperties: benefits.allowExternalProperties,

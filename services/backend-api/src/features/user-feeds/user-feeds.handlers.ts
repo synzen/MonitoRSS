@@ -48,10 +48,6 @@ import {
 } from "../../shared/utils/feed-access";
 import { isAdminUser } from "../../shared/utils/admin";
 import { resolveRefreshRateLimits } from "../../services/user-feeds/refresh-rate-limits";
-import {
-  PREMIUM_FEED_ALLOWANCES,
-  resolveWorkspacePremiumAllowance,
-} from "../../shared/utils/billing";
 import type { Config } from "../../config";
 import logger from "../../infra/logger";
 import type {
@@ -977,12 +973,7 @@ export async function getUserFeedsHandler(
     }),
   ]);
 
-  const premiumFeedLimit = workspaceId
-    ? resolveWorkspacePremiumAllowance({
-        totalFeeds: feedBenefits.maxFeeds,
-        baseTier: feedBenefits.premiumFeedBaseTier,
-      })
-    : PREMIUM_FEED_ALLOWANCES.personal;
+  const premiumFeedLimit = feedBenefits.premiumFeedAllowance;
 
   return reply.status(200).send({
     results: feeds.map((feed) => ({

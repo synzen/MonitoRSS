@@ -7,6 +7,10 @@ import type { IDiscordChannelConnection } from "../../src/repositories/interface
 import type { FeedConnectionDisabledCode } from "../../src/repositories/shared/enums";
 import type { SessionAccessToken } from "../../src/services/discord-auth/types";
 import type { IUserFeed } from "../../src/repositories/interfaces/user-feed.types";
+import {
+  PREMIUM_FEED_ALLOWANCES,
+  resolveWorkspacePremiumAllowance,
+} from "../../src/shared/utils/billing";
 import { generateTestId } from "./test-id";
 
 export function createMockAccessToken(userId: string): SessionAccessToken {
@@ -108,6 +112,9 @@ export function createMockSupportersService(
     maxFeeds: options.workspaceMaxFeeds ?? 5,
     maxDailyArticles: options.workspaceMaxDailyArticles ?? 100,
     refreshRateSeconds: options.workspaceRefreshRateSeconds ?? 600,
+    premiumFeedAllowance: resolveWorkspacePremiumAllowance(
+      options.workspaceMaxFeeds ?? 5,
+    ),
     isSupporter: true,
     allowWebhooks: options.workspaceAllowWebhooks ?? false,
     dormant: false,
@@ -140,6 +147,7 @@ export function createMockSupportersService(
             maxFeeds: personalBenefits.maxUserFeeds,
             maxDailyArticles: personalBenefits.maxDailyArticles,
             refreshRateSeconds: personalBenefits.refreshRateSeconds,
+            premiumFeedAllowance: PREMIUM_FEED_ALLOWANCES.personal,
             allowWebhooks: personalBenefits.isSupporter,
             allowCustomPlaceholders: personalBenefits.isSupporter,
             allowExternalProperties: personalBenefits.isSupporter,

@@ -50,8 +50,9 @@ export const WORKSPACE_TIER_FEED_LIMITS = {
 } as const satisfies Record<string, number>;
 
 // Premium-feed capacity is a plan entitlement, not a percentage of purchased
-// ordinary feed slots. Tier 2 is capped at its base rung even when older
-// subscriptions carry add-ons; Tier 3 and larger capacities follow the ladder.
+// ordinary feed slots. The workspace ladder runs on the effective feed count;
+// the Tier 2 pin (base rung even when older subscriptions carry add-ons) is
+// applied where the subscription is known — see SupportersService.
 export const PREMIUM_FEED_ALLOWANCES = {
   personal: 2,
   workspace: [
@@ -70,22 +71,10 @@ export function workspaceTierSupportsAdditionalFeeds(
   return productKey === SubscriptionProductKey.Tier3;
 }
 
-export function resolveWorkspacePremiumAllowance(input: {
-  totalFeeds: number;
-  baseTier: string | null | undefined;
-}): number {
-  const baseTierLimit = input.baseTier
-    ? WORKSPACE_TIER_FEED_LIMITS[
-        input.baseTier as keyof typeof WORKSPACE_TIER_FEED_LIMITS
-      ]
-    : undefined;
-  const effectiveFeeds =
-    baseTierLimit === WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier2]
-      ? baseTierLimit
-      : input.totalFeeds;
-  const rung = [...PREMIUM_FEED_ALLOWANCES.workspace]
-    .reverse()
-    .find((candidate) => effectiveFeeds >= candidate.totalFeeds);
+export function resolveWorkspacePremiumAllowance(totalFeeds: number): number {
+  const rung = [...PREMIUM_FEED_ALLOWANCES.workspace].reverse().find(
+    (candidate) => totalFeeds >= candidate.totalFeeds,
+  );
 
   return rung?.premiumSlots ?? PREMIUM_FEED_ALLOWANCES.workspace[0].premiumSlots;
 }
