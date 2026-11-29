@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/x-icon" href="/src/images/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Cross-origin media hosts (e.g. video.twimg.com) 403 requests that carry
+         a foreign Referer, and Firefox ignores element-level referrerpolicy on
+         media tags, so rely on the document-wide policy. -->
+    <meta name="referrer" content="same-origin" />
     <title>MonitoRSS | Control Panel</title>
     <script type="text/javascript">
       // Consent tooling only applies on official hosts; self-hosted instances
