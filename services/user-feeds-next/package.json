@@ -5,6 +5,11 @@
   "dependencies": {
     "@monitorss/contracts": "^0.4.1",
     "@monitorss/logger": "^1.2.0",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "^0.301.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
+    "@opentelemetry/sdk-metrics": "^3.1.1",
+    "@opentelemetry/sdk-node": "^0.301.2",
     "@synzen/discord-rest": "0.7.0-beta.17",
     "@types/feedparser": "^2.3.0",
     "dayjs": "^1.11.23",
@@ -29,6 +34,7 @@
     "build": "tsc",
     "start": "node ./dist/index.js",
     "test": "./test.sh",
+    "test:telemetry": "npm run build && node --test test/telemetry.test.cjs",
     "lint": "eslint src/"
   },
   "devDependencies": {

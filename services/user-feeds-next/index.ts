@@ -1,3 +1,5 @@
+import "dotenv/config";
+import { shutdownTelemetry } from "./src/telemetry";
 import { config } from "dotenv";
 import { Connection } from "rabbitmq-client";
 import { logger } from "./src/shared/utils";
@@ -613,6 +615,7 @@ async function main() {
     logger.info(`Received signal ${signal}. Shutting down...`);
     await cleanup();
     await closeSharedInfrastructure();
+    await shutdownTelemetry();
     process.exit(0);
   };
 
