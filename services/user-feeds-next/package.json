@@ -34,7 +34,6 @@
     "build": "tsc",
     "start": "node ./dist/index.js",
     "test": "./test.sh",
-    "test:telemetry": "node --import tsx --test test/telemetry.test.cjs",
     "lint": "eslint src/"
   },
   "devDependencies": {
