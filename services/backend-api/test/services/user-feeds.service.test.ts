@@ -340,6 +340,19 @@ describe("UserFeedsService", { concurrency: true }, () => {
     });
 
     describe("allowances", () => {
+      it("reports the premium allowance and counts existing profile feeds during validation", async () => {
+        const ctx = await harness.createContext(floorSupporterOptions);
+
+        await ctx.createFeed({ url: "https://x.com/existing" });
+
+        const result = await ctx.service.validateFeedUrl(
+          { discordUserId: ctx.discordUserId },
+          { url: OTHER_PLATFORM_URL },
+        );
+
+        assert.deepStrictEqual(result.premiumFeedUsage, { used: 1, limit: 2 });
+      });
+
       it("allows the 2nd personal premium feed and blocks the 3rd", async () => {
         const ctx = await harness.createContext({
           ...supporterOptions,

@@ -5,14 +5,20 @@ import {
   GetCuratedFeedPreviewInput,
   GetCuratedFeedPreviewOutput,
 } from "../api/getCuratedFeedPreview";
+import { previewFeedByUrl } from "../api/previewFeedByUrl";
+import { useFeedScope } from "../contexts/FeedScopeContext";
 
 export const useCuratedFeedPreview = () => {
+  const { workspaceId } = useFeedScope();
   const { mutateAsync, status, error, reset, data } = useMutation<
     GetCuratedFeedPreviewOutput,
     ApiAdapterError,
-    GetCuratedFeedPreviewInput
+    GetCuratedFeedPreviewInput | { url: string }
   >({
-    mutationFn: (details) => getCuratedFeedPreview(details),
+    mutationFn: (details) =>
+      "url" in details
+        ? previewFeedByUrl(details.url, workspaceId)
+        : getCuratedFeedPreview(details),
   });
 
   return {

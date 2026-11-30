@@ -1,10 +1,78 @@
 import { Box, Text } from "@chakra-ui/react";
+import type { PropsWithChildren } from "react";
 
 interface PlatformHintEntry {
   keywords: string[];
   description: string;
   example: string;
 }
+
+const X_PROFILE_HINT = {
+  platform: "X",
+  description: "To follow an account on X, paste its profile link, such as",
+  example: "https://x.com/username",
+};
+
+const INSTAGRAM_PROFILE_HINT = {
+  platform: "Instagram",
+  description: "To follow an account on Instagram, paste its profile link, such as",
+  example: "https://www.instagram.com/username/",
+};
+
+export function getPremiumProfileUrl(url: string) {
+  if (!URL.canParse(url)) return null;
+
+  const { hostname, pathname } = new URL(url);
+  const host = hostname.replace(/^(www|mobile|m)\./, "");
+
+  if (host === "x.com" || host === "twitter.com") {
+    return { hint: X_PROFILE_HINT, isPost: /\/status\//i.test(pathname) };
+  }
+
+  if (host === "instagram.com") {
+    return {
+      hint: INSTAGRAM_PROFILE_HINT,
+      isPost: /^\/(p|reel|reels|tv)\//i.test(pathname),
+    };
+  }
+
+  return null;
+}
+
+export function getPremiumProfileSearchHint(query: string) {
+  const platform = query.trim().toLowerCase();
+
+  if (platform === "x" || platform === "twitter") return X_PROFILE_HINT;
+  if (platform === "instagram") return INSTAGRAM_PROFILE_HINT;
+
+  return null;
+}
+
+const PlatformHintPanel = ({ children }: PropsWithChildren) => (
+  <Box
+    borderWidth="1px"
+    borderColor="colorPalette.emphasized"
+    borderRadius="l3"
+    bg="colorPalette.subtle"
+    colorPalette="brand"
+    px={4}
+    py={3}
+  >
+    {children}
+  </Box>
+);
+
+export const ProfileLinkHint = ({ hint }: { hint: typeof X_PROFILE_HINT }) => (
+  <PlatformHintPanel>
+    <Text fontSize="sm" color="fg">
+      {hint.description}{" "}
+      <Box as="code" fontFamily="mono">
+        {hint.example}
+      </Box>
+      .
+    </Text>
+  </PlatformHintPanel>
+);
 
 const PLATFORM_HINTS: PlatformHintEntry[] = [
   {
@@ -60,15 +128,7 @@ export const PlatformHint = ({ query }: { query: string }) => {
 
   if (hint) {
     return (
-      <Box
-        borderWidth="1px"
-        borderColor="colorPalette.emphasized"
-        borderRadius="l3"
-        bg="colorPalette.subtle"
-        colorPalette="brand"
-        px={4}
-        py={3}
-      >
+      <PlatformHintPanel>
         <Text fontSize="sm" color="fg">
           {hint.description}
         </Text>
@@ -78,7 +138,7 @@ export const PlatformHint = ({ query }: { query: string }) => {
             {hint.example}
           </Text>
         </Text>
-      </Box>
+      </PlatformHintPanel>
     );
   }
 

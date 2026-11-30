@@ -212,7 +212,7 @@ export class UserFeedsService {
     // Set when re-URLing an existing platform feed: its slot is already
     // counted, so the swap must not count as an additional feed.
     replacesPlatformFeed?: boolean;
-  }): Promise<void> {
+  }): Promise<ValidateFeedUrlOutput["premiumFeedUsage"]> {
     if (!input.isMeteredPlatformUrl) {
       return;
     }
@@ -252,6 +252,7 @@ export class UserFeedsService {
         `Premium feed limit reached (${allowance} allowed in this scope)`,
       );
     }
+    return { used, limit: allowance };
   }
 
   // The provider-cost floor: a metered platform feed must never fetch faster
@@ -1857,8 +1858,9 @@ export class UserFeedsService {
 
     const platformUrls = await this.classifyPlatformUrls([resolvedUrl]);
 
+    let premiumFeedUsage: ValidateFeedUrlOutput["premiumFeedUsage"];
     if (this.isMeteredPlatformUrl(resolvedUrl, platformUrls)) {
-      await this.assertPlatformFeedAllowed({
+      premiumFeedUsage = await this.assertPlatformFeedAllowed({
         isMeteredPlatformUrl: true,
         isSupporter: feedBenefits.isSupporter,
         ownerDiscordUserId: discordUserId,
@@ -1883,14 +1885,11 @@ export class UserFeedsService {
       ),
     );
 
-    if (finalUrl !== url) {
-      return {
-        resolvedToUrl: finalUrl,
-        feedTitle,
-      };
-    }
-
-    return { resolvedToUrl: null, feedTitle };
+    return {
+      resolvedToUrl: finalUrl === url ? null : finalUrl,
+      feedTitle,
+      ...(premiumFeedUsage ? { premiumFeedUsage } : {}),
+    };
   }
 
   async previewFeedByUrl(

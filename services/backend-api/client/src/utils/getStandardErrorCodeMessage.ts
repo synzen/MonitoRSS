@@ -24,6 +24,8 @@ export enum ApiErrorCode {
   FEED_MISSING_CHANNEL = "FEED_MISSING_CHANNEL",
   FEED_USER_MISSING_MANAGE_GUILD = "FEED_USER_MISSING_MANAGE_GUILD",
   FEED_LIMIT_REACHED = "FEED_LIMIT_REACHED",
+  PREMIUM_FEEDS_PLAN_REQUIRED = "PREMIUM_FEEDS_PLAN_REQUIRED",
+  PREMIUM_FEEDS_LIMIT_REACHED = "PREMIUM_FEEDS_LIMIT_REACHED",
   BANNED_FEED = "BANNED_FEED",
   FEED_NOT_FOUND = "FEED_NOT_FOUND",
   USER_FEED_NOT_FOUND = "USER_FEED_NOT_FOUND",
@@ -115,6 +117,8 @@ const ERROR_CODE_MESSAGES: Record<ApiErrorCode, string> = {
   FEED_MISSING_VIEW_CHANNEL_PERMISSION:
     'The bot does not have permission to view the channel. Ensure that the bot has the channel-level "View Channel" permission and try again.',
   FEED_LIMIT_REACHED: t("common.apiErrors.feedLimitReached"),
+  PREMIUM_FEEDS_PLAN_REQUIRED: "Premium feeds require a paid plan",
+  PREMIUM_FEEDS_LIMIT_REACHED: "Premium feed limit reached",
   FEED_MISSING_CHANNEL: t("common.apiErrors.feedMissingChannel"),
   FEED_USER_MISSING_MANAGE_GUILD: t("common.apiErrors.feedUserMissingManageGuild"),
   INTERNAL_ERROR:

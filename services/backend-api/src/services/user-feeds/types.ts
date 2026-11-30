@@ -178,6 +178,7 @@ export interface CreateUserFeedInput {
 export interface ValidateFeedUrlOutput {
   resolvedToUrl: string | null;
   feedTitle?: string;
+  premiumFeedUsage?: { used: number; limit: number };
 }
 
 export interface PreviewFeedByUrlArticle {
