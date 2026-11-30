@@ -8,7 +8,7 @@ import { FeedLimitBar } from "./index";
 import { FeedScopeProvider } from "../../contexts/FeedScopeContext";
 
 import { useUserFeeds } from "../../hooks";
-import { useDiscordUserMe, useUserMe } from "../../../discordUser";
+import { useDiscordUserMe } from "../../../discordUser";
 
 vi.mock("../../hooks", () => ({
   useUserFeeds: vi.fn(),
@@ -16,7 +16,6 @@ vi.mock("../../hooks", () => ({
 
 vi.mock("../../../discordUser", () => ({
   useDiscordUserMe: vi.fn(),
-  useUserMe: vi.fn(),
 }));
 
 const mockOnOpen = vi.fn();
@@ -34,9 +33,6 @@ const renderBar = (props: { showOnlyWhenConstrained?: boolean } = {}) => {
 describe("FeedLimitBar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(useUserMe).mockReturnValue({
-      data: { result: { capabilities: { premiumFeeds: true } } },
-    } as never);
   });
 
   describe("Normal state (12/25)", () => {
@@ -63,22 +59,6 @@ describe("FeedLimitBar", () => {
       renderBar();
 
       expect(screen.getByText("Premium Feed Limit: 2/2")).toBeInTheDocument();
-    });
-
-    it("hides Premium Feed Limit when the user does not have the premium feeds capability", () => {
-      vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12, premiumFeedCount: 2, premiumFeedLimit: 2 },
-      } as never);
-      vi.mocked(useUserMe).mockReturnValue({
-        data: { result: { capabilities: { premiumFeeds: false } } },
-      } as never);
-
-      renderBar();
-
-      expect(screen.getByText("Feed Limit: 12/25")).toBeInTheDocument();
-      expect(
-        screen.queryByText("Premium Feed Limit: 2/2"),
-      ).not.toBeInTheDocument();
     });
 
     it("shows Increase Limits button", () => {
@@ -204,25 +184,22 @@ describe("FeedLimitBar", () => {
   });
 
   describe("showOnlyWhenConstrained", () => {
-    it("does not show the bar when only the premium limit is constrained without the capability", () => {
+    it("shows the bar when only the premium limit is reached", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
         data: { results: [], total: 12, premiumFeedCount: 2, premiumFeedLimit: 2 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },
       } as never);
-      vi.mocked(useUserMe).mockReturnValue({
-        data: { result: { capabilities: { premiumFeeds: false } } },
-      } as never);
 
       renderBar({ showOnlyWhenConstrained: true });
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.getByText("Premium Feed Limit: 2/2")).toBeInTheDocument();
     });
 
-    it("hides bar when user has plenty of headroom", () => {
+    it("hides the bar when a user with no premium allowance has regular feed headroom", () => {
       vi.mocked(useUserFeeds).mockReturnValue({
-        data: { results: [], total: 12 },
+        data: { results: [], total: 12, premiumFeedCount: 0, premiumFeedLimit: 0 },
       } as never);
       vi.mocked(useDiscordUserMe).mockReturnValue({
         data: { maxUserFeeds: 25 },

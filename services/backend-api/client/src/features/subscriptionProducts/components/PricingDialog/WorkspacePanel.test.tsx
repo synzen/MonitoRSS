@@ -115,9 +115,9 @@ describe("WorkspacePanel price announcer", () => {
 
     // Choosing the 300-feed pick commits instantly. The derived price is the
     // Tier 3 base plus 160 add-on feeds: 2000 + 160 * 50 = 10,000 minor units.
-    await userEvent.click(screen.getByRole("radio", { name: "300 feeds" }));
+    await userEvent.click(screen.getByRole("radio", { name: "300 feeds 20 premium" }));
 
-    await waitFor(() => expect(screen.getByRole("radio", { name: "300 feeds" })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole("radio", { name: "300 feeds 20 premium" })).toBeChecked());
     expect(
       screen.queryByRole("spinbutton", { name: /or enter an exact/i }),
     ).not.toBeInTheDocument();
@@ -155,7 +155,7 @@ describe("WorkspacePanel price announcer", () => {
   it("offers the prescribed quick picks and clamps an out-of-range direct entry", async () => {
     renderPanel();
 
-    expect(screen.getByRole("radio", { name: "1,000 feeds" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "1,000 feeds 70 premium" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Custom" }));
     const input = screen.getByRole("spinbutton", { name: /or enter an exact feed capacity/i });
     fireEvent.change(input, { target: { value: "2100" } });

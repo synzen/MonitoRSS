@@ -45,12 +45,12 @@ describe("CapacityPicker", () => {
     const user = userEvent.setup();
     renderPicker();
 
-    expect(screen.getByText("Includes 5 premium feeds.")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("radio", { name: "140 feeds" }));
-    expect(screen.getByText("Includes 10 premium feeds.")).toBeInTheDocument();
+    // Detents carry their own count, so the resolving line stays hidden.
+    expect(screen.queryByText("Includes 5 premium feeds.")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: "Custom" }));
+    expect(screen.getByText("Includes 5 premium feeds.")).toBeInTheDocument();
+
     const input = screen.getByRole("spinbutton", { name: /or enter an exact/i });
     await user.clear(input);
     await user.type(input, "1100");
@@ -63,11 +63,11 @@ describe("CapacityPicker", () => {
     renderPicker();
 
     const group = screen.getByRole("radiogroup", { name: "Feed capacity" });
-    const base = screen.getByRole("radio", { name: "70 feeds" });
-    const nextPreset = screen.getByRole("radio", { name: "140 feeds" });
+    const base = screen.getByRole("radio", { name: "70 feeds 5 premium" });
+    const nextPreset = screen.getByRole("radio", { name: "140 feeds 10 premium" });
 
     expect(base).toBeChecked();
-    expect(screen.getByRole("radio", { name: "2,000 feeds" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "2,000 feeds 140 premium" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Custom" })).toBeInTheDocument();
     expect(screen.queryByText("Quick picks")).not.toBeInTheDocument();
 
@@ -101,7 +101,7 @@ describe("CapacityPicker", () => {
     const user = userEvent.setup();
     renderPicker(70);
 
-    const lastPreset = screen.getByRole("radio", { name: "2,000 feeds" });
+    const lastPreset = screen.getByRole("radio", { name: "2,000 feeds 140 premium" });
     const custom = screen.getByRole("radio", { name: "Custom" });
 
     lastPreset.focus();
@@ -118,7 +118,7 @@ describe("CapacityPicker", () => {
     const user = userEvent.setup();
     renderPicker(70);
 
-    await user.click(screen.getByRole("radio", { name: "140 feeds" }));
+    await user.click(screen.getByRole("radio", { name: "140 feeds 10 premium" }));
     await user.click(screen.getByRole("radio", { name: "Custom" }));
 
     const custom = screen.getByRole("radio", { name: "Custom" });

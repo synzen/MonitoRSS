@@ -36,7 +36,6 @@ import {
   RefreshRateNotAllowedException,
   SourceFeedNotFoundException,
   ManualRequestTooSoonException,
-  PremiumFeedsNotSupportedException,
   PremiumFeedsPlanRequiredException,
   PremiumFeedsLimitReachedException,
   RedditConnectionRequiredException,
@@ -164,37 +163,28 @@ export class UserFeedsService {
   private isMeteredPlatformUrl(
     url: string,
     platformUrls: Set<string>,
-    featureFlags?: IUser["featureFlags"],
   ): boolean {
-    return (
-      !!featureFlags?.premiumFeeds &&
-      platformUrls.has(url) &&
-      appliesPremiumRefreshRateFloor(url)
-    );
+    return platformUrls.has(url) && appliesPremiumRefreshRateFloor(url);
   }
 
   private shouldUsePlatformProvider(
     url: string,
     platformUrls: Set<string>,
-    featureFlags?: IUser["featureFlags"],
-    isSupporter?: boolean,
+    isSupporter: boolean,
   ): boolean {
     return (
       platformUrls.has(url) &&
       (isRedditFeedUrl(url) ||
-        (!!isSupporter &&
-          this.isMeteredPlatformUrl(url, platformUrls, featureFlags)))
+        ((isSupporter || !isBillingEnabled(this.deps.config)) &&
+          this.isMeteredPlatformUrl(url, platformUrls)))
     );
   }
 
   private meteredPlatformFeedValue(
     url: string,
     platformUrls: Set<string>,
-    featureFlags?: IUser["featureFlags"],
   ): true | undefined {
-    return this.isMeteredPlatformUrl(url, platformUrls, featureFlags)
-      ? true
-      : undefined;
+    return this.isMeteredPlatformUrl(url, platformUrls) ? true : undefined;
   }
 
   // Feed creation stores the canonical destination form of natural platform
@@ -209,13 +199,10 @@ export class UserFeedsService {
     return resolved ?? url;
   }
 
-  // Metered platform feeds sit behind the closed-beta user flag plus a paid
-  // plan, with per-scope allowances. Reddit uses the owner's grant and is
-  // exempt. Billing disabled (self-host) means uncapped — the gates are
-  // billing constructs.
+  // Hosted premium feeds require a paid plan and have per-scope allowances.
+  // Self-hosted instances with billing disabled are uncapped.
   private async assertPlatformFeedAllowed(input: {
     isMeteredPlatformUrl: boolean;
-    user: Pick<IUser, "featureFlags">;
     isSupporter: boolean;
     ownerDiscordUserId: string;
     workspaceId?: string;
@@ -232,12 +219,6 @@ export class UserFeedsService {
 
     if (!isBillingEnabled(this.deps.config)) {
       return;
-    }
-
-    if (!input.user.featureFlags?.premiumFeeds) {
-      throw new PremiumFeedsNotSupportedException(
-        "Premium feeds are not yet available on this account",
-      );
     }
 
     if (!input.isSupporter) {
@@ -279,15 +260,8 @@ export class UserFeedsService {
     url: string,
     isPlatformUrl: boolean,
     rateSeconds: number,
-    featureFlags?: IUser["featureFlags"],
   ): number {
-    if (
-      !this.isMeteredPlatformUrl(
-        url,
-        isPlatformUrl ? new Set([url]) : new Set(),
-        featureFlags,
-      )
-    ) {
+    if (!isPlatformUrl || !appliesPremiumRefreshRateFloor(url)) {
       return rateSeconds;
     }
 
@@ -422,21 +396,12 @@ export class UserFeedsService {
     const usePlatformProvider = this.shouldUsePlatformProvider(
       resolvedUrl,
       inputPlatformUrls,
-      user.featureFlags,
       feedBenefits.isSupporter,
     );
 
-    if (
-      user.featureFlags?.premiumFeeds &&
-      this.isMeteredPlatformUrl(
-        resolvedUrl,
-        inputPlatformUrls,
-        user.featureFlags,
-      )
-    ) {
+    if (this.isMeteredPlatformUrl(resolvedUrl, inputPlatformUrls)) {
       await this.assertPlatformFeedAllowed({
         isMeteredPlatformUrl: true,
-        user,
         isSupporter: feedBenefits.isSupporter,
         ownerDiscordUserId: discordUserId,
         workspaceId,
@@ -457,12 +422,7 @@ export class UserFeedsService {
     const isPlatformUrl = platformUrls.has(finalUrl);
 
     await this.assertPlatformFeedAllowed({
-      isMeteredPlatformUrl: this.isMeteredPlatformUrl(
-        finalUrl,
-        platformUrls,
-        user.featureFlags,
-      ),
-      user,
+      isMeteredPlatformUrl: this.isMeteredPlatformUrl(finalUrl, platformUrls),
       isSupporter: feedBenefits.isSupporter,
       ownerDiscordUserId: discordUserId,
       workspaceId,
@@ -478,7 +438,6 @@ export class UserFeedsService {
         finalUrl,
         isPlatformUrl,
         refreshRateSeconds,
-        user.featureFlags,
       );
 
     const {
@@ -502,7 +461,6 @@ export class UserFeedsService {
         isMeteredPlatformFeed: this.meteredPlatformFeedValue(
           finalUrl,
           platformUrls,
-          user.featureFlags,
         ),
         slotOffsetMs: calculateSlotOffsetMs(
           finalUrl,
@@ -631,17 +589,9 @@ export class UserFeedsService {
         resolvedCloneUrl,
       ]);
 
-      if (
-        user.featureFlags?.premiumFeeds &&
-        this.isMeteredPlatformUrl(
-          resolvedCloneUrl,
-          inputPlatformUrls,
-          user.featureFlags,
-        )
-      ) {
+      if (this.isMeteredPlatformUrl(resolvedCloneUrl, inputPlatformUrls)) {
         await this.assertPlatformFeedAllowed({
           isMeteredPlatformUrl: true,
-          user,
           isSupporter,
           ownerDiscordUserId: sourceFeed.user.discordUserId,
           workspaceId: destinationWorkspaceId,
@@ -659,7 +609,6 @@ export class UserFeedsService {
           this.shouldUsePlatformProvider(
             resolvedCloneUrl,
             inputPlatformUrls,
-            user.featureFlags,
             isSupporter,
           ),
         )
@@ -672,12 +621,7 @@ export class UserFeedsService {
     const isPlatformUrl = platformUrls.has(finalUrl);
 
     await this.assertPlatformFeedAllowed({
-      isMeteredPlatformUrl: this.isMeteredPlatformUrl(
-        finalUrl,
-        platformUrls,
-        user.featureFlags,
-      ),
-      user,
+      isMeteredPlatformUrl: this.isMeteredPlatformUrl(finalUrl, platformUrls),
       isSupporter,
       ownerDiscordUserId: sourceFeed.user.discordUserId,
       workspaceId: destinationWorkspaceId,
@@ -696,14 +640,13 @@ export class UserFeedsService {
       userRefreshRateSeconds?: number | null;
     } = {};
 
-    if (this.isMeteredPlatformUrl(finalUrl, platformUrls, user.featureFlags)) {
+    if (this.isMeteredPlatformUrl(finalUrl, platformUrls)) {
       meteredRateOverrides.refreshRateSeconds =
         this.clampMeteredPlatformRefreshRateSeconds(
           finalUrl,
           isPlatformUrl,
           sourceFeed.refreshRateSeconds ??
             this.deps.supportersService.defaultRefreshRateSeconds,
-          user.featureFlags,
         );
 
       if (
@@ -730,10 +673,9 @@ export class UserFeedsService {
             ? { feedRequestLookupKey: randomUUID() }
             : {}),
           isMeteredPlatformFeed: this.meteredPlatformFeedValue(
-            finalUrl,
-            platformUrls,
-            user.featureFlags,
-          ),
+          finalUrl,
+          platformUrls,
+        ),
           ...meteredRateOverrides,
         },
       },
@@ -1092,17 +1034,9 @@ export class UserFeedsService {
         resolvedUpdatesUrl,
       ]);
 
-      if (
-        user.featureFlags?.premiumFeeds &&
-        this.isMeteredPlatformUrl(
-          resolvedUpdatesUrl,
-          inputPlatformUrls,
-          user.featureFlags,
-        )
-      ) {
+      if (this.isMeteredPlatformUrl(resolvedUpdatesUrl, inputPlatformUrls)) {
         await this.assertPlatformFeedAllowed({
           isMeteredPlatformUrl: true,
-          user,
           isSupporter: urlChangeBenefits.isSupporter,
           ownerDiscordUserId: feed.user.discordUserId,
           workspaceId: feed.workspaceId,
@@ -1110,7 +1044,6 @@ export class UserFeedsService {
           replacesPlatformFeed: this.isMeteredPlatformUrl(
             feed.url,
             new Set([feed.url]),
-            user.featureFlags,
           ),
         });
       }
@@ -1124,7 +1057,6 @@ export class UserFeedsService {
         this.shouldUsePlatformProvider(
           resolvedUpdatesUrl,
           inputPlatformUrls,
-          user.featureFlags,
           urlChangeBenefits.isSupporter,
         ),
       );
@@ -1134,12 +1066,7 @@ export class UserFeedsService {
       platformUrls = await this.classifyPlatformUrls([feed.url, finalUrl]);
 
       await this.assertPlatformFeedAllowed({
-        isMeteredPlatformUrl: this.isMeteredPlatformUrl(
-          finalUrl,
-          platformUrls,
-          user.featureFlags,
-        ),
-        user,
+        isMeteredPlatformUrl: this.isMeteredPlatformUrl(finalUrl, platformUrls),
         isSupporter: urlChangeBenefits.isSupporter,
         ownerDiscordUserId: feed.user.discordUserId,
         workspaceId: feed.workspaceId,
@@ -1158,7 +1085,6 @@ export class UserFeedsService {
       const isMeteredPlatformFeed = this.isMeteredPlatformUrl(
         finalUrl,
         platformUrls,
-        user.featureFlags,
       );
 
       if (isMeteredPlatformFeed) {
@@ -1185,7 +1111,6 @@ export class UserFeedsService {
         feed.userRefreshRateSeconds ??
           feed.refreshRateSeconds ??
           this.deps.supportersService.defaultRefreshRateSeconds,
-        user.featureFlags,
       );
       useUpdateObject.$set!.slotOffsetMs = calculateSlotOffsetMs(
         finalUrl,
@@ -1932,12 +1857,9 @@ export class UserFeedsService {
 
     const platformUrls = await this.classifyPlatformUrls([resolvedUrl]);
 
-    if (
-      this.isMeteredPlatformUrl(resolvedUrl, platformUrls, user.featureFlags)
-    ) {
+    if (this.isMeteredPlatformUrl(resolvedUrl, platformUrls)) {
       await this.assertPlatformFeedAllowed({
         isMeteredPlatformUrl: true,
-        user,
         isSupporter: feedBenefits.isSupporter,
         ownerDiscordUserId: discordUserId,
         workspaceId,
@@ -1946,7 +1868,6 @@ export class UserFeedsService {
           ? this.isMeteredPlatformUrl(
               replacesFeed.url,
               new Set([replacesFeed.url]),
-              user.featureFlags,
             )
           : false,
       });
@@ -1958,7 +1879,6 @@ export class UserFeedsService {
       this.shouldUsePlatformProvider(
         resolvedUrl,
         platformUrls,
-        user.featureFlags,
         feedBenefits.isSupporter,
       ),
     );

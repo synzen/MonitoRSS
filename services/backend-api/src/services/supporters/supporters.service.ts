@@ -611,7 +611,9 @@ export class SupportersService {
       maxFeeds: benefits.maxUserFeeds,
       maxDailyArticles: benefits.maxDailyArticles,
       refreshRateSeconds: benefits.refreshRateSeconds,
-      premiumFeedAllowance: PREMIUM_FEED_ALLOWANCES.personal,
+      premiumFeedAllowance: benefits.isSupporter
+        ? PREMIUM_FEED_ALLOWANCES.personal
+        : 0,
       allowWebhooks: benefits.isSupporter,
       allowCustomPlaceholders: benefits.allowCustomPlaceholders,
       allowExternalProperties: benefits.allowExternalProperties,

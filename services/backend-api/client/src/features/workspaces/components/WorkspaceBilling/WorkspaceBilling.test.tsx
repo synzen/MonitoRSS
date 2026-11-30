@@ -320,7 +320,7 @@ describe("WorkspaceBilling", () => {
     // Tier 2 / Tier 3 cards each with their own price and Subscribe button.
     const group = await screen.findByRole("radiogroup", { name: /feed capacity/i });
     expect(group).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "70 feeds" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "70 feeds 5 premium" })).toBeChecked();
     expect(
       screen.queryByRole("spinbutton", { name: /or enter an exact feed capacity/i }),
     ).not.toBeInTheDocument();
@@ -395,7 +395,7 @@ describe("WorkspaceBilling", () => {
     expect(await screen.findByText("$10", { exact: false })).toBeInTheDocument();
 
     // Pick 2,000 feeds, i.e. 1,860 add-on feeds above the Tier 3 base.
-    await userEvent.click(await screen.findByRole("radio", { name: "2,000 feeds" }));
+    await userEvent.click(await screen.findByRole("radio", { name: "2,000 feeds 140 premium" }));
 
     // Tier 3 base $20.00 + 1,860 add-on feeds * $0.50 = $950.00.
     const total = await screen.findByText("$950", { exact: false });

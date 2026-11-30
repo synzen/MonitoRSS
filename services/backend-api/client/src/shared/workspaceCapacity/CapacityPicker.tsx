@@ -103,12 +103,20 @@ export const CapacityPicker = ({
                   <HStack gap={2} flex="1">
                     <RadioCard.ItemIndicator />
                     <RadioCard.ItemText fontWeight="medium">
-                      {formatWorkspaceFeedCount(feeds)}{" "}
-                      {isCurrent && (
-                        <Badge size="sm" ms={1}>
-                          Current
-                        </Badge>
-                      )}
+                      <Box as="span" display="block">
+                        {formatWorkspaceFeedCount(feeds)}{" "}
+                        {isCurrent && (
+                          <Badge size="sm" ms={1}>
+                            Current
+                          </Badge>
+                        )}
+                      </Box>
+                      <Box as="span" display="block" fontWeight="normal" color="fg.muted" fontSize="xs">
+                        <Box as="span" fontWeight="semibold">
+                          {formatWorkspaceFeedNumber(resolveWorkspacePremiumFeeds(feeds))}
+                        </Box>{" "}
+                        premium
+                      </Box>
                     </RadioCard.ItemText>
                   </HStack>
                 </RadioCard.ItemControl>
@@ -190,9 +198,12 @@ export const CapacityPicker = ({
           </Stack>
         </Box>
       )}
-      <Text fontSize="sm" color="fg.muted">
-        Includes {formatWorkspaceFeedNumber(resolveWorkspacePremiumFeeds(value))} premium feeds.
-      </Text>
+      {/* Detents carry their premium count; this line resolves custom capacities. */}
+      {!WORKSPACE_CAPACITY_QUICK_PICKS.includes(value) && (
+        <Text fontSize="sm" color="fg.muted">
+          Includes {formatWorkspaceFeedNumber(resolveWorkspacePremiumFeeds(value))} premium feeds.
+        </Text>
+      )}
     </Stack>
   );
 };
