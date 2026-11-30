@@ -34,13 +34,10 @@ export async function handleArticleDeliveryResult(
 
   const deliveryId = deliveryResult.job.meta?.id;
 
-  // For debug feeds, surface the terminal delivery outcome to Telemetry. This is
-  // the step that transitions a record out of `pending-delivery`; without it a
-  // debug-feed trace ends at enqueue and cannot distinguish a delivered article
-  // from one silently stuck pending. Mirrors the `debugLog` gate in
-  // feed-event-handler (feed id in the message text, not an attribute).
+  // Keep the terminal outcome searchable for debug feeds; this distinguishes a
+  // delivered article from one that remains pending after enqueue.
   if (processed.meta.debug) {
-    logger.telemetry(
+    logger.info(
       `Debug feed ${processed.meta.feedId}: delivery ${
         deliveryId ?? "unknown"
       } resolved: ${processed.status}`,

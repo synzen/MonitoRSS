@@ -12,7 +12,6 @@ interface Loggers {
   info: LoggerType[]
   warn: LoggerType[]
   error: LoggerType[]
-  telemetry: LoggerType[]
 }
 
 const setLoggingTransports = (loggers: Loggers) => {
@@ -45,10 +44,6 @@ const setLoggingTransports = (loggers: Loggers) => {
      * Used in situations where business functionality is not working as expected.
      */
     error: createArrayLoggers('error', loggers.error),
-    /**
-     * For detailed telemetry events.
-     */
-    telemetry: createArrayLoggers('info', loggers.telemetry),
   };
 };
 
@@ -95,8 +90,6 @@ const setupLogger = (config: Config) => {
   const errorTransports: LoggerType[] = config.disableConsole ? [] : [
     consoleLogger,
   ];
-  const telemetryTransports: LoggerType[] = config.disableConsole ? [] : [consoleLogger];
-
   if (config.otlp) {
     const otlpLogger = new OtlpLogger({
       env: config.env,
@@ -107,7 +100,6 @@ const setupLogger = (config: Config) => {
     infoTransports.push(otlpLogger);
     warnTransports.push(otlpLogger);
     errorTransports.push(otlpLogger);
-    telemetryTransports.push(otlpLogger);
   }
 
   const logger = setLoggingTransports({
@@ -115,7 +107,6 @@ const setupLogger = (config: Config) => {
     info: infoTransports,
     warn: warnTransports,
     error: errorTransports,
-    telemetry: telemetryTransports,
   });
 
   return logger;

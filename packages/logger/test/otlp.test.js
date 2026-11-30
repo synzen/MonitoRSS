@@ -4,7 +4,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-test('exports normal and telemetry logs to an unauthenticated OTLP collector', async () => {
+test('exports info logs to an unauthenticated OTLP collector', async () => {
   const received = new Promise((resolve, reject) => {
     const server = http.createServer((request, response) => {
       const chunks = [];
@@ -20,7 +20,7 @@ test('exports normal and telemetry logs to an unauthenticated OTLP collector', a
       const endpoint = `http://127.0.0.1:${server.address().port}`;
       const script = `const setup = require(${JSON.stringify(path.resolve(__dirname, '../build'))}).default;
         const logger = setup({ env: 'production', disableConsole: true, otlp: { endpoint: ${JSON.stringify(endpoint)}, service: 'logger-test' } });
-        logger.info('ordinary event'); logger.telemetry('diagnostic event');
+        logger.info('ordinary event');
         setTimeout(() => process.exit(0), 2500);`;
       const child = spawn(process.execPath, ['-e', script], { stdio: 'inherit' });
       child.on('exit', (code) => { if (code !== 0) reject(new Error(`logger exited with ${code}`)); });
@@ -31,6 +31,5 @@ test('exports normal and telemetry logs to an unauthenticated OTLP collector', a
   const result = await received;
   assert.equal(result.path, '/v1/logs');
   assert.match(result.body, /ordinary event/);
-  assert.match(result.body, /diagnostic event/);
   assert.match(result.body, /logger-test/);
 });

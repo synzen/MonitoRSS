@@ -662,7 +662,7 @@ export function createScheduledFetchProcessor({
                 const nowTs = Date.now();
                 const finishedTs = nowTs - batchRequest.timestamp;
 
-                contextLogger.telemetry(
+                contextLogger.debug(
                   `Finished handling feed requests batch event URL in ${finishedTs}s`,
                   {
                     duration: finishedTs,

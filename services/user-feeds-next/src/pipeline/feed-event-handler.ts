@@ -97,13 +97,9 @@ async function handleFeedV2EventImpl(
     feedRequestsServiceHost,
   } = options;
   const { feed } = event.data;
-  const isDebugFeed = event.debug === true;
   const startTime = Date.now();
 
   const debugLog = (message: string, data?: Record<string, unknown>) => {
-    if (isDebugFeed) {
-      logger.telemetry(message, data);
-    }
     logger.debug(message, data);
   };
 
@@ -186,7 +182,7 @@ async function handleFeedV2EventImpl(
         }
 
         const finishedTs = Date.now() - startTime;
-        logger.telemetry(
+        logger.debug(
           !eventError
             ? `Finished handling user feed event in ${finishedTs}ms`
             : `Error while handling user event feed`,

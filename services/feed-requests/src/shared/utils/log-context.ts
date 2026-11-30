@@ -22,8 +22,6 @@ const contextLogger = {
     logger.error(prefixed(msg), meta),
   warn: (msg: string, meta?: Record<string, any>) =>
     logger.warn(prefixed(msg), meta),
-  telemetry: (msg: string, meta?: Record<string, any>) =>
-    logger.telemetry(prefixed(msg), meta),
 };
 
 export default contextLogger;
