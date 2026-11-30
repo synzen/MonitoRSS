@@ -15,47 +15,23 @@ const devLog = winston.createLogger({
   )
 })
 
-let datadogLog: winston.Logger;
-
-if (config.datadog) {
-  console.log('Setting up datadog')
-  datadogLog = winston.createLogger({
-    level: 'info',
-    exitOnError: false,
-    format: winston.format.json(),
-    transports: [
-      new winston.transports.Http({
-        host: config.datadog.host,
-        path: `/v1/input/${config.datadog.apiKey}?ddsource=nodejs&service=${config.datadog.service}`,
-        ssl: true
-      }),
-    ],
-  });
-  datadogLog.on('error', err => {
-    devLog.error(err)
-  })
-}
-
 let otlpLog: OtlpLogger | undefined;
 
-if (config.otlp?.endpoint && config.otlp.headers && config.otlp.service) {
+if (config.otlp?.endpoint && config.otlp.service) {
   console.log('Setting up otlp')
   otlpLog = new OtlpLogger({
     env: process.env.NODE_ENV as string,
     endpoint: config.otlp.endpoint,
     headers: config.otlp.headers,
     service: config.otlp.service,
-    useInEnvs: ['production'],
   });
 }
 
-export const logDatadog = (level: string, message: string, meta?: any) => {
-  if (datadogLog) {
-    datadogLog.log(level, message, meta);
-  }
-  // During the dual-ship window, datadog-only messages also ship to OTLP.
+export const logTelemetry = (level: string, message: string, meta?: any) => {
   if (otlpLog) {
     otlpLog.log(level as 'debug' | 'info' | 'warn' | 'error', { message, ...meta });
+  } else {
+    devLog.log(level, message, meta);
   }
 }
 

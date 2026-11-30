@@ -482,7 +482,7 @@ export class PaddleWebhooksService {
   // already-gone workspace. An activation, by contrast, is a brand-new paid
   // subscription with no workspace to attach it to: the customer was charged and
   // nothing surfaces the subscription to them. That must page (logger.error ->
-  // Datadog), not sit quietly in warn-level logs.
+  // telemetry), not sit quietly in warn-level logs.
   private logMissingWorkspace(
     event: PaddleEventSubscriptionUpdated | PaddleEventSubscriptionActivated,
     workspaceId: string,

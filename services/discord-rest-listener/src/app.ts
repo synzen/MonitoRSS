@@ -1,6 +1,6 @@
 import 'reflect-metadata'
 import 'source-map-support/register'
-import log, { logDatadog } from './utils/log'
+import log, { logTelemetry } from './utils/log'
 import setup from './utils/setup'
 import { MikroORM } from '@mikro-orm/mongodb'
 import { GLOBAL_BLOCK_TYPE, RequestTimeoutError, RESTConsumer, RESTProducer } from '@synzen/discord-rest'
@@ -51,7 +51,7 @@ const recordArticleSuccess = async (orm: MikroORM, jobMeta: JobMeta, articleMeta
   } catch (err) {
     const errMessage = `Failed to record article success (${(err as Error).message})`
     log.error(errMessage)
-    logDatadog('error', errMessage, {
+    logTelemetry('error', errMessage, {
       stack: (err as Error).stack
     })
   }
@@ -70,7 +70,7 @@ const recordArticleFailure = async (orm: MikroORM, jobMeta: JobMeta, articleMeta
   } catch (err) {
     const errMessage = `Failed to record article failure (${(err as Error).message})`
     log.error(errMessage)
-    logDatadog('error', errMessage, {
+    logTelemetry('error', errMessage, {
       stack: (err as Error).stack
     })
   }
@@ -100,7 +100,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
 
     exitRequested = true
     log.error(message, error)
-    logDatadog('error', message, {
+    logTelemetry('error', message, {
       stack: error?.stack,
     })
     exit(1)
@@ -134,13 +134,13 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
 
     const errorMessage = `Consumer error: ${err.message}`
     log.error(errorMessage)
-    logDatadog('error', errorMessage, {
+    logTelemetry('error', errorMessage, {
       stack: err.stack
     })
   })
 
   consumer.on('next', (queueSize, pending) => {
-    logDatadog('info', `Job completed, moving to next (queueSize: ${queueSize}, pending: ${pending})`, {
+    logTelemetry('info', `Job completed, moving to next (queueSize: ${queueSize}, pending: ${pending})`, {
       queueSize,
       pending
     })
@@ -149,23 +149,23 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
   consumer.on('LongRunningBucketRequest', details => {
     const message = `Long running bucket request detected`
     log.warn(message, details)
-    logDatadog('warn', message, details)
+    logTelemetry('warn', message, details)
   })
 
   consumer.on('longRunningHandlerRequest', details => {
     const message = `Long running handler request detected`
     log.warn(message, details)
-    logDatadog('warn', message, details)
+    logTelemetry('warn', message, details)
   })
 
   consumer.on('idle', () => {
     log.info('Consumer is idle')
-    logDatadog('info', 'Consumer is idle')
+    logTelemetry('info', 'Consumer is idle')
   })
 
   consumer.on('active', () => {
     log.info('Consumer is active')
-    logDatadog('info', 'Consumer is active')
+    logTelemetry('info', 'Consumer is active')
   })
 
   consumer.on('jobCompleted', async (job, result) => {
@@ -189,14 +189,14 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
       }
     } catch (err) {
       log.error(`Failed to send feed delivery result to queue`, err)
-      logDatadog('error', `Failed to send feed delivery result to queue`, {
+      logTelemetry('error', `Failed to send feed delivery result to queue`, {
         stack: (err as Error).stack
       })
     }
 
     if (result.status >= 200 && result.status < 300) {
       log.debug(`Article delivered`, result)
-      logDatadog('info', `Article delivered`, meta)
+      logTelemetry('info', `Article delivered`, meta)
     } else {
       log.warn(`Article delivery failed`, {
         ...meta,
@@ -205,7 +205,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
         status: result.status,
         body: result.body
       })
-      logDatadog('warn', `Article delivery failed`, {
+      logTelemetry('warn', `Article delivery failed`, {
         ...meta,
         status: result.status,
         body: result.body
@@ -237,7 +237,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     } catch (err) {
       const errMessage = `Failed to handle job completed: ${(err as Error).message}`
       log.error(errMessage)
-      logDatadog('error', errMessage, {
+      logTelemetry('error', errMessage, {
         stack: (err as Error).stack
       })
     }
@@ -249,7 +249,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     log.error(`Job ${job.id} error: ${error.message}`, {
       debugHistory
     })
-    logDatadog('error', errorMessage, {
+    logTelemetry('error', errorMessage, {
       stack: (error as Error).stack,
       debugHistory,
     })
@@ -269,7 +269,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
       }
     } catch (err) {
       log.debug(`Failed to send feed delivery error result to queue`, err)
-      logDatadog('error', `Failed to send feed delivery error result to queue`, {
+      logTelemetry('error', `Failed to send feed delivery error result to queue`, {
         stack: (err as Error).stack
       })
     }
@@ -303,7 +303,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
       errorMessage = `Global block: type ${blockType}, delaying all requests by ${durationMs}ms`
     }
 
-    logDatadog('warn', errorMessage, {
+    logTelemetry('warn', errorMessage, {
       durationMs,
       debugDetails
     })
@@ -334,7 +334,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     onRetry: (attempt, error, delayMs) => {
       const message = `RabbitMQ consumer initialization failed (attempt ${attempt}), retrying in ${delayMs}ms`
       log.warn(message, error.message)
-      logDatadog('warn', message, {
+      logTelemetry('warn', message, {
         stack: error.stack
       })
     },
@@ -370,12 +370,12 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     },
     onRecoverySuccess: () => {
       log.info('RabbitMQ consumer connection re-established')
-      logDatadog('info', 'RabbitMQ consumer connection re-established')
+      logTelemetry('info', 'RabbitMQ consumer connection re-established')
     },
     onRecoveryFailure: (error) => {
       const message = `Failed to re-establish RabbitMQ consumer connection`
       log.warn(message, error.message)
-      logDatadog('warn', message, {
+      logTelemetry('warn', message, {
         stack: error.stack
       })
     },

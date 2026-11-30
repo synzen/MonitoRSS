@@ -13,15 +13,10 @@ const config = {
   discordClientId: process.env.DISCORD_REST_LISTENER_BOT_CLIENT_ID,
   exitOnGlobalBlock:
     process.env.DISCORD_REST_LISTENER_EXIT_ON_GLOBAL_BLOCK === "true",
-  datadog: {
-    apiKey: process.env.DISCORD_REST_LISTENER_DATADOG_API_KEY,
-    host: process.env.DISCORD_REST_LISTENER_DATADOG_HOST,
-    service: process.env.DISCORD_REST_LISTENER_DATADOG_SERVICE,
-  },
   otlp: {
     endpoint: process.env.OTEL_EXPORTER_OTLP_ENDPOINT,
     headers: process.env.OTEL_EXPORTER_OTLP_HEADERS,
-    service: process.env.OTEL_SERVICE_NAME || process.env.DISCORD_REST_LISTENER_DATADOG_SERVICE,
+    service: process.env.OTEL_SERVICE_NAME || "monitorss-discord-rest-listener",
   },
 };
 

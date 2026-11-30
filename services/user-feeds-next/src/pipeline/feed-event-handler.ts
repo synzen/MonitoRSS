@@ -102,7 +102,7 @@ async function handleFeedV2EventImpl(
 
   const debugLog = (message: string, data?: Record<string, unknown>) => {
     if (isDebugFeed) {
-      logger.datadog(message, data);
+      logger.telemetry(message, data);
     }
     logger.debug(message, data);
   };
@@ -186,7 +186,7 @@ async function handleFeedV2EventImpl(
         }
 
         const finishedTs = Date.now() - startTime;
-        logger.datadog(
+        logger.telemetry(
           !eventError
             ? `Finished handling user feed event in ${finishedTs}ms`
             : `Error while handling user event feed`,

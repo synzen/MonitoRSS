@@ -8,11 +8,6 @@ export const ConfigSchema = z.object({
   discordClientId: z.string(),
   exitOnGlobalBlock: z.boolean().default(false),
   rejectJobsAfterDurationMs: z.number().optional(),
-  datadog: z.object({
-    apiKey: z.string().optional(),
-    host: z.string().optional(),
-    service: z.string().optional(),
-  }).optional(),
   otlp: z.object({
     endpoint: z.string().optional(),
     headers: z.string().optional(),
