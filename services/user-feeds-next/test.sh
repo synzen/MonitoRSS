@@ -7,7 +7,7 @@ cleanup () {
 
 if [ $# -eq 0 ]; then
   # Run everything
-  TARGETS="\$(find ./src -name '*.test.ts' -type f) \$(find ./test/e2e -name '*.e2e-spec.ts' -type f)"
+  TARGETS="\$(find ./src -name '*.test.ts' -type f) \$(find ./test/e2e -name '*.e2e-spec.ts' -type f) './test/telemetry.test.cjs'"
 else
   # Run whatever paths the caller passed — files, directories, or globs.
   # Quote each arg so spaces survive; directories get expanded via find.
