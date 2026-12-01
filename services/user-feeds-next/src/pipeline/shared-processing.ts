@@ -4,6 +4,7 @@
  */
 
 import { fetchFeed, FeedResponseRequestStatus } from "../feed-fetcher";
+import { observeFetch } from "../telemetry/observe-feed-event";
 import {
   FeedRequestInternalException,
   FeedRequestParseException,
@@ -98,7 +99,7 @@ export interface FeedProcessingDeps {
  * @param options - Feed processing options
  * @param deps - Optional dependency overrides for testing
  */
-export async function fetchAndParseFeed(
+async function fetchAndParseFeedImpl(
   options: FeedProcessingOptions,
   deps: FeedProcessingDeps = {}
 ): Promise<FeedProcessingResult> {
@@ -256,4 +257,10 @@ export async function getHashToCompare(
 
   const storedHash = await hashStore.get(feedId);
   return storedHash ?? undefined;
+}
+
+export async function fetchAndParseFeed(
+  ...args: Parameters<typeof fetchAndParseFeedImpl>
+): ReturnType<typeof fetchAndParseFeedImpl> {
+  return observeFetch(() => fetchAndParseFeedImpl(...args));
 }

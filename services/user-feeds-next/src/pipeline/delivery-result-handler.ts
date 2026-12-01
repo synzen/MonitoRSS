@@ -6,6 +6,7 @@ import {
   type MediumRejectionEvent,
 } from "../delivery";
 import { logger } from "../shared/utils";
+import { recordDeliveryResult } from "../telemetry/observe-feed-event";
 import { MessageBrokerQueue } from "../shared/constants";
 import {
   type DeliveryRecordStore,
@@ -21,6 +22,7 @@ export async function handleArticleDeliveryResult(
   deliveryRecordStore: DeliveryRecordStore
 ): Promise<void> {
   const { processed, rejectionEvent } = processDeliveryResult(deliveryResult);
+  recordDeliveryResult(processed.status);
 
   logger.debug(
     `Delivery result for medium ${processed.meta.mediumId}: status=${processed.status}`,
