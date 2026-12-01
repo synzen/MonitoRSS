@@ -49,7 +49,7 @@ describe("CapacityPicker", () => {
     expect(screen.queryByText("Includes 5 premium feeds.")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("radio", { name: "Custom" }));
-    expect(screen.getByText("Includes 5 premium feeds.")).toBeInTheDocument();
+    expect(screen.queryByText("Includes 5 premium feeds.")).not.toBeInTheDocument();
 
     const input = screen.getByRole("spinbutton", { name: /or enter an exact/i });
     await user.clear(input);
@@ -234,9 +234,9 @@ describe("CapacityPicker", () => {
     );
 
     expect(screen.getByRole("radio", { name: /70 feeds.*current/i })).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^140 feeds$/ })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /^140 feeds 10 premium$/ })).not.toBeChecked();
 
-    await user.click(screen.getByRole("radio", { name: /^140 feeds$/ }));
+    await user.click(screen.getByRole("radio", { name: /^140 feeds 10 premium$/ }));
     expect(onChange).toHaveBeenLastCalledWith(140);
   });
 

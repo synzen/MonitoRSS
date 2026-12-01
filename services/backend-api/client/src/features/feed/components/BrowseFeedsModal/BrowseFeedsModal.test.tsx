@@ -170,7 +170,7 @@ describe("BrowseFeedsModal", () => {
     it("renders feed limit bar", () => {
       renderModal();
 
-      expect(screen.getByText(/Feed Limit/)).toBeInTheDocument();
+      expect(screen.getByText(/^Feed Limit:/)).toBeInTheDocument();
     });
 
     it("renders search input", () => {
@@ -517,7 +517,7 @@ describe("BrowseFeedsModal", () => {
     it("FeedLimitBar shown at top of modal body", () => {
       renderModal();
 
-      const feedLimitText = screen.getByText(/Feed Limit/);
+      const feedLimitText = screen.getByText(/^Feed Limit:/);
       expect(feedLimitText).toBeInTheDocument();
 
       const searchForm = screen.getByRole("search");

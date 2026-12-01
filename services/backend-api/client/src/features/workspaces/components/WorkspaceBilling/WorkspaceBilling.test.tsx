@@ -745,7 +745,7 @@ describe("WorkspaceBilling", () => {
 
       if (WORKSPACE_CAPACITY_QUICK_PICKS.includes(requestedFeeds)) {
         expect(
-          await screen.findByRole("radio", { name: formatWorkspaceFeedCount(requestedFeeds) }),
+          await screen.findByRole("radio", { name: new RegExp(`^${formatWorkspaceFeedCount(requestedFeeds)} .* premium$`) }),
         ).toBeChecked();
         expect(
           screen.queryByRole("spinbutton", { name: /or enter an exact feed capacity/i }),
@@ -1617,7 +1617,7 @@ describe("WorkspaceBilling", () => {
         "\\$&",
       );
       await userEvent.click(
-        await screen.findByRole("radio", { name: new RegExp(`^${targetName}( Current)?$`) }),
+        await screen.findByRole("radio", { name: new RegExp(`^${targetName}.*premium( Current)?$`) }),
       );
 
       return;
@@ -1799,7 +1799,7 @@ describe("WorkspaceBilling", () => {
     // option itself — not just in the distant summary above it.
     const currentOption = await screen.findByRole("radio", { name: /70 feeds.*current/i });
     expect(currentOption).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^140 feeds$/ })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /^140 feeds 10 premium$/ })).not.toBeChecked();
   });
 
   it("marks Custom as current when the current capacity is not a preset", async () => {

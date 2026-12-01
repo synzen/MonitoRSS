@@ -106,7 +106,7 @@ describe("WorkspacePanel price announcer", () => {
     expect(screen.queryByText(/70 feeds per month/i)).not.toBeInTheDocument();
     // Capacity choices form a radio group, rather than reading as additional
     // purchasable plans or competing primary actions.
-    expect(screen.getAllByRole("radio", { name: /^\d[\d,]* feeds$/ })).toHaveLength(6);
+    expect(screen.getAllByRole("radio", { name: /^\d[\d,]* feeds \d+ premium$/ })).toHaveLength(6);
     expect(screen.queryByRole("button", { name: /subscribe/i })).not.toBeInTheDocument();
   });
 
