@@ -32,9 +32,9 @@ Docker is required to easily coordinate and run multiple services at once.
 
 1. Install [Docker Engine](https://docs.docker.com/engine/install/)
 2. Install [Docker Compose](https://docs.docker.com/compose/install/)
-3. Clone this repo's `main` (the default) branch - `git clone https://github.com/synzen/MonitoRSS.git`
+3. Create a deployment directory and download `docker-compose.yml` and `example.env` from the [release](../../releases) you want to install into it.
 4. Create a Discord application through [Discord's developer portal](https://discord.com/developers/applications) if you do not already have one
-5. Create a copy of the existing `.env.example` file and rename it to `.env`
+5. Rename the downloaded `example.env` file to `.env`
 6. Replace all relevant values in the `.env` file with your own values
    1. If you have your own MongoDB instance, set `BACKEND_API_MONGODB_URI` to your MongoDB URI
    2. Add your email at the end of `FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT` for feed hosts to be able to contact you if you violate their usage policies. For example, `MonitoRSS [Self-Hosted]/1.0 youremail@email.com`.
@@ -86,13 +86,13 @@ Releases follow [semantic versioning](https://semver.org/) and are published on 
 
 1. Back up your MongoDB data as a precaution (regular backups are a good idea regardless)
 2. Stop containers with `docker compose rm --stop -f`
-3. Set your desired version in the `.env` file by updating `MONITORSS_VERSION` (e.g., `MONITORSS_VERSION=7` for version 7)
+3. Review the release notes and apply any required configuration changes to your own Compose file. Set your desired version in `.env` using `MONITORSS_VERSION` (e.g., `MONITORSS_VERSION=8` for version 8).
 4. Pull latest images with `docker compose pull`
 5. Start containers with `docker compose up -d`
 
 ##### Major Version Updates
 
-Breaking changes to either the application and Docker compose files may happen between major versions. Check the [Releases page](../../releases) for instructons on upgrading major versions.
+Breaking changes to the application and example Compose configuration may happen between major versions. Read the upgrade instructions in the [release notes](../../releases) before upgrading. The release example is a starting point: maintain your own configuration and apply relevant changes without overwriting local settings or volumes.
 
 ## Migrating from v6
 
@@ -100,9 +100,9 @@ If you've been using MonitoRSS v6 (used by the repo https://github.com/synzen/Mo
 
 It's recommended that you don't delete your v6 files until you've confirmed that all your feeds are working as expected post-migration.
 
-1. Follow the instructions above to self host. Be sure to clone this repo - the [clone repo](https://github.com/synzen/MonitoRSS-Clone) is no longer used or maintained.
+1. Follow the instructions above to self host. The old [clone repo](https://github.com/synzen/MonitoRSS-Clone) is no longer used or maintained.
 2. In your `.env` file, set `BACKEND_API_MONGODB_URI` to your MongoDB URI
-3. Run `docker compose --parallel 1 up -d --build`
+3. Run `docker compose --parallel 1 up -d`
    - If you run into issues with network timeouts, pass the parallel flag to only build 1 container at once: `docker compose --parallel 1 up -d`
 4. Convert legacy feeds to personal feeds using the migration script below. Legacy feed articles will not be fetched/delivered until they are converted.
 5. After verifying that all is working as expected, you may delete your v6 files.
