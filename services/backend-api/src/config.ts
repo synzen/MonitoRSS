@@ -94,8 +94,6 @@ const configSchema = z.object({
   BACKEND_API_SUPPORTER_ROLE_ID: z.string().optional(),
   BACKEND_API_SUPPORTER_SUBROLE_IDS: z.string().optional(),
 
-  // Optional services
-
   // SMTP
   BACKEND_API_SMTP_HOST: z.string().optional(),
   BACKEND_API_SMTP_USERNAME: z.string().optional(),

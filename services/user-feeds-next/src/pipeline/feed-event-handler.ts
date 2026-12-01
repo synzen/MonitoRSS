@@ -100,7 +100,11 @@ async function handleFeedV2EventImpl(
   const startTime = Date.now();
 
   const debugLog = (message: string, data?: Record<string, unknown>) => {
-    logger.debug(message, data);
+    if (event.debug === true) {
+      logger.info(message, data);
+    } else {
+      logger.debug(message, data);
+    }
   };
 
   let numberOfArticles = 0;
