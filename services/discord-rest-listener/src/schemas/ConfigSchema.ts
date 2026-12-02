@@ -8,6 +8,7 @@ export const ConfigSchema = z.object({
   discordClientId: z.string(),
   exitOnGlobalBlock: z.boolean().default(false),
   rejectJobsAfterDurationMs: z.number().optional(),
+  monitoredChannelIds: z.array(z.string()).optional(),
   otlp: z.object({
     endpoint: z.string().optional(),
     headers: z.string().optional(),

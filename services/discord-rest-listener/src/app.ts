@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import 'source-map-support/register'
 import log from './utils/log'
 import setup from './utils/setup'
+import { isMonitoredChannel } from './utils/is-monitored-channel'
 import { MikroORM } from '@mikro-orm/mongodb'
 import { GLOBAL_BLOCK_TYPE, RequestTimeoutError, RESTConsumer, RESTProducer } from '@synzen/discord-rest'
 import defaultConfig from './utils/config'
@@ -179,7 +180,11 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     }
 
     if (result.status >= 200 && result.status < 300) {
-      log.debug(`Article delivered`, result)
+      if (isMonitoredChannel(job.route, config.monitoredChannelIds || [])) {
+        log.info(`Article delivered`, meta)
+      } else {
+        log.debug(`Article delivered`, result)
+      }
     } else {
       log.warn(`Article delivery failed`, {
         ...meta,
