@@ -39,29 +39,6 @@ export async function enableWorkspacesFeatureInDb(
   );
 }
 
-export async function enablePremiumFeedsFeatureInDb(
-  discordUserId: string,
-): Promise<void> {
-  await withUsersCollection((users) =>
-    users.updateOne(
-      { discordUserId },
-      { $set: { "featureFlags.premiumFeeds": true } },
-      { upsert: true },
-    ),
-  );
-}
-
-export async function clearPremiumFeedsFeatureInDb(
-  discordUserId: string,
-): Promise<void> {
-  await withUsersCollection((users) =>
-    users.updateOne(
-      { discordUserId },
-      { $unset: { "featureFlags.premiumFeeds": "" } },
-    ),
-  );
-}
-
 /**
  * Write a verified email directly so the passwordless send/confirm flow needs no
  * SMTP in tests. The email is unique per test user, so it never collides with

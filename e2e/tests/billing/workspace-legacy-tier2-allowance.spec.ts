@@ -1,7 +1,6 @@
 import { test, expect, type Page } from "../../fixtures/test-fixtures";
 import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
 import {
-  enablePremiumFeedsFeatureInDb,
   enableWorkspacesFeatureInDb,
   getUserMongoIdFromDiscordId,
   seedWorkspaceWithMembershipsInDb,
@@ -24,7 +23,6 @@ test.describe("Workspace legacy Tier 2 allowance", () => {
 
     const discordUserId = await getDiscordUserIdFromPage(page);
     await enableWorkspacesFeatureInDb(discordUserId);
-    await enablePremiumFeedsFeatureInDb(discordUserId);
 
     const selfUserId = await getUserMongoIdFromDiscordId(discordUserId);
     const workspaceName = `E2E Legacy Tier 2 ${Date.now()}`;

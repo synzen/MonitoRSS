@@ -64,6 +64,7 @@ interface FeedCardProps {
   searchQuery?: string;
   wrapDescription?: boolean;
   redirectedFrom?: string;
+  supportingText?: string;
 }
 
 export const FeedCard = ({
@@ -86,6 +87,7 @@ export const FeedCard = ({
   searchQuery,
   wrapDescription = false,
   redirectedFrom,
+  supportingText,
 }: FeedCardProps) => {
   const navigate = useNavigate();
   const [imgError, setImgError] = useState(false);
@@ -99,8 +101,10 @@ export const FeedCard = ({
     data: previewData,
   } = useCuratedFeedPreview();
   const fetchPreview = useCallback(
-    () => fetchPreviewMutation({ details: { curatedFeedId: feed.id! } }),
-    [feed.id, fetchPreviewMutation],
+    () => feed.id
+      ? fetchPreviewMutation({ details: { curatedFeedId: feed.id } })
+      : fetchPreviewMutation({ url: feed.url! }),
+    [feed.id, feed.url, fetchPreviewMutation],
   );
   const initialFetchDone = useRef(false);
   const prevStateRef = useRef(state);
@@ -342,6 +346,11 @@ export const FeedCard = ({
               ) : (
                 feed.description
               )}
+            </Text>
+          )}
+          {supportingText && (
+            <Text color="fg.muted" fontSize="sm" mt={1}>
+              {supportingText}
             </Text>
           )}
         </Box>
@@ -620,7 +629,7 @@ export const FeedCard = ({
           )}
         </Box>
       )}
-      {previewEnabled && feed.id && (
+      {previewEnabled && (feed.id || feed.url) && (
         <chakra.details
           mt={2}
           open={isPreviewOpen || undefined}

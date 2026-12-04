@@ -24,4 +24,14 @@ export {
   WORKSPACE_TIER3_BASE_FEEDS,
 } from "./useWorkspaceSliderPrice";
 export type { WorkspaceBasketLine, WorkspaceFeedPricing } from "./useWorkspaceSliderPrice";
-export { WORKSPACE_FEATURES, FeatureRow, WorkspaceFeatureRow } from "./features";
+export {
+  WORKSPACE_FEATURES,
+  FeatureRow,
+  FeatureInfoPopover,
+  WorkspaceFeatureRow,
+  PERSONAL_PREMIUM_FEED_COUNT,
+  WORKSPACE_PREMIUM_FEED_COUNT_MIN,
+  WORKSPACE_PREMIUM_FEED_COUNT_MAX,
+  PREMIUM_FEEDS_INFO_TITLE,
+  PREMIUM_FEEDS_INFO_BODY,
+} from "./features";

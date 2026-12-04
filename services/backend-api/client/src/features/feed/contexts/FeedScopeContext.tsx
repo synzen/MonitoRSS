@@ -16,6 +16,7 @@ export interface FeedScope {
   workspaceId?: string;
   /** The current workspace's slug, for building workspace-scoped route links. */
   workspaceSlug?: string;
+  workspaceName?: string;
   /** The current workspace's feed limit, for the feed-limit bar. */
   maxFeeds?: number;
   /**

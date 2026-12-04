@@ -7,7 +7,7 @@ export interface GetCuratedFeedPreviewInput {
   };
 }
 
-const GetCuratedFeedPreviewOutputSchema = object({
+export const GetCuratedFeedPreviewOutputSchema = object({
   result: object({
     articles: array(
       object({

@@ -71,7 +71,6 @@ export interface TestContextOptions {
   // Absent keeps the self-host posture where premium-feed gates never fire.
   billingEnabled?: boolean;
   premiumFeedsMinRefreshRateSeconds?: number;
-  featureFlags?: { premiumFeeds?: boolean };
   externalCredentials?: Array<{
     type: string;
     status: string;
@@ -220,7 +219,6 @@ export function createUserFeedsHarness(): UserFeedsHarness {
             },
           },
         ],
-        options.featureFlags,
       );
 
       // Seed the Mongo user document the mock users service claims to back:

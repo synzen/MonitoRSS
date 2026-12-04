@@ -10,7 +10,7 @@ import {
 import { FaTriangleExclamation } from "react-icons/fa6";
 import { useUserFeeds } from "../../hooks";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
-import { useDiscordUserMe, useUserMe } from "../../../discordUser";
+import { useDiscordUserMe } from "../../../discordUser";
 import { PricingDialogContext } from "@/features/subscriptionProducts";
 
 interface FeedLimitBarProps {
@@ -27,7 +27,6 @@ export const FeedLimitBar = ({
   const isWorkspaceScope = !!scope.workspaceId;
   const { data: userFeedsData } = useUserFeeds({ limit: 1, offset: 0 });
   const { data: discordUserMe } = useDiscordUserMe();
-  const { data: userMeData } = useUserMe();
   const { onOpen } = useContext(PricingDialogContext);
 
   const currentCount = userFeedsData?.total;
@@ -36,13 +35,10 @@ export const FeedLimitBar = ({
     : discordUserMe?.maxUserFeeds;
   const premiumCount = userFeedsData?.premiumFeedCount ?? 0;
   const maxPremiumCount = userFeedsData?.premiumFeedLimit;
-  const isPremiumFeedLimitVisible =
-    userMeData?.result.capabilities?.premiumFeeds === true;
 
   if (
     currentCount === undefined ||
     maxCount === undefined ||
-    premiumCount === undefined ||
     maxPremiumCount === undefined
   ) {
     return null;
@@ -53,19 +49,21 @@ export const FeedLimitBar = ({
   const nearLimitThreshold = Math.min(3, Math.floor(maxCount * 0.2));
   const isNearLimit = !isAtLimit && remaining <= nearLimitThreshold;
   const premiumRemaining = maxPremiumCount - premiumCount;
-  const isAtPremiumLimit = premiumRemaining <= 0;
+  const isAtPremiumLimit =
+    premiumRemaining <= 0 && (maxPremiumCount > 0 || premiumCount > 0);
   const premiumNearLimitThreshold = Math.min(
     3,
     Math.floor(maxPremiumCount * 0.2),
   );
   const isNearPremiumLimit =
-    !isAtPremiumLimit && premiumRemaining <= premiumNearLimitThreshold;
+    premiumRemaining > 0 && premiumRemaining <= premiumNearLimitThreshold;
 
   if (
     showOnlyWhenConstrained &&
     !isAtLimit &&
     !isNearLimit &&
-    (!isPremiumFeedLimitVisible || (!isAtPremiumLimit && !isNearPremiumLimit))
+    !isAtPremiumLimit &&
+    !isNearPremiumLimit
   ) {
     return null;
   }
@@ -96,14 +94,12 @@ export const FeedLimitBar = ({
             </Button>
           )}
         </HStack>
-        {isPremiumFeedLimitVisible && (
-          <PremiumLimit
-            currentCount={premiumCount}
-            maxCount={maxPremiumCount}
-            isAtLimit={isAtPremiumLimit}
-            isNearLimit={isNearPremiumLimit}
-          />
-        )}
+        <PremiumLimit
+          currentCount={premiumCount}
+          maxCount={maxPremiumCount}
+          isAtLimit={isAtPremiumLimit}
+          isNearLimit={isNearPremiumLimit}
+        />
       </Stack>
     );
   }
@@ -125,14 +121,12 @@ export const FeedLimitBar = ({
           </HStack>
           {increaseLimitsButton}
         </HStack>
-        {isPremiumFeedLimitVisible && (
-          <PremiumLimit
-            currentCount={premiumCount}
-            maxCount={maxPremiumCount}
-            isAtLimit={isAtPremiumLimit}
-            isNearLimit={isNearPremiumLimit}
-          />
-        )}
+        <PremiumLimit
+          currentCount={premiumCount}
+          maxCount={maxPremiumCount}
+          isAtLimit={isAtPremiumLimit}
+          isNearLimit={isNearPremiumLimit}
+        />
       </Stack>
     );
   }
@@ -145,14 +139,12 @@ export const FeedLimitBar = ({
         </Text>
         {increaseLimitsButton}
       </HStack>
-      {isPremiumFeedLimitVisible && (
-        <PremiumLimit
-          currentCount={premiumCount}
-          maxCount={maxPremiumCount}
-          isAtLimit={isAtPremiumLimit}
-          isNearLimit={isNearPremiumLimit}
-        />
-      )}
+      <PremiumLimit
+        currentCount={premiumCount}
+        maxCount={maxPremiumCount}
+        isAtLimit={isAtPremiumLimit}
+        isNearLimit={isNearPremiumLimit}
+      />
     </Stack>
   );
 };

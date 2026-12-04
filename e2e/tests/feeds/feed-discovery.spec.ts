@@ -88,6 +88,28 @@ test.describe("Feed Discovery", () => {
       ).toBeVisible();
     });
 
+    test("guides X and Instagram post links back to profile links", async ({ page }) => {
+      await page.goto("/feeds");
+      const search = page.getByRole("textbox", {
+        name: "Search popular feeds or paste a URL",
+      });
+
+      for (const [query, expected] of [
+        ["Twitter", "https://x.com/username"],
+        ["https://x.com/username/status/123", "https://x.com/username"],
+        ["Instagram", "https://www.instagram.com/username/"],
+        ["https://www.instagram.com/reel/example/", "https://www.instagram.com/username/"],
+      ]) {
+        await search.fill(query);
+        await page.getByRole("button", { name: "Go", exact: true }).click();
+        await expect(page.getByText(expected, { exact: true })).toBeVisible();
+
+        if (query.startsWith("https://")) {
+          await expect(search).toHaveValue(query);
+        }
+      }
+    });
+
     test("clearing search returns to category cards", async ({ page }) => {
       await page.goto("/feeds");
       await expect(
@@ -131,6 +153,7 @@ test.describe("Feed Discovery", () => {
       await expect(
         page.getByRole("button", { name: /^Add .+ feed$/i }).first(),
       ).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText("Test Article 1", { exact: true })).toBeVisible({ timeout: 30000 });
     });
 
     test("invalid URL shows error message", async ({ page }) => {

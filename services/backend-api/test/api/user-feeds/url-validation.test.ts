@@ -428,13 +428,6 @@ describe("POST /api/v1/user-feeds/url-validation", () => {
     const originalUrl = "https://www.instagram.com/original";
     const replacementUrl = "https://www.instagram.com/mrdalekjd";
 
-    await ctx.connection
-      .collection("users")
-      .updateOne(
-        { discordUserId },
-        { $set: { "featureFlags.premiumFeeds": true } },
-      );
-
     await ctx.container.userFeedRepository.create({
       title: "Instagram first",
       url: "https://www.instagram.com/first",

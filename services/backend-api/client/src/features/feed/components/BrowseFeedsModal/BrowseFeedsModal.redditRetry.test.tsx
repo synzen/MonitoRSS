@@ -45,7 +45,7 @@ vi.mock("../../hooks/useDeleteUserFeed", () => ({
 
 vi.mock("../../hooks/useCuratedFeedPreview", () => ({
   useCuratedFeedPreview: () => ({
-    mutateAsync: vi.fn(),
+    mutateAsync: vi.fn().mockRejectedValue(new Error("Preview unavailable")),
     status: "idle",
     error: null,
     reset: vi.fn(),

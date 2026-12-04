@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Box, Text, Button, Spinner, HStack, Alert, VisuallyHidden } from "@chakra-ui/react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Box, Text, Button, Spinner, HStack, Alert, Stack, VisuallyHidden } from "@chakra-ui/react";
+import { Link } from "react-router-dom";
 import { Panel } from "@/components/Panel";
+import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import ApiAdapterError from "@/utils/ApiAdapterError";
 import { CreateUserFeedUrlValidationOutput } from "../../api/createUserFeedUrlValidation";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
@@ -8,12 +10,15 @@ import { FixFeedRequestsCTA } from "../FixFeedRequestsCTA";
 import { ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import { pages } from "@/constants";
 import { useCreateUserFeed } from "../../hooks";
+import { useUserFeeds } from "../../hooks/useUserFeeds";
 import { useDeleteUserFeed } from "../../hooks/useDeleteUserFeed";
 import { useUserMe } from "@/features/discordUser";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
 import { getAddFeedRestorePath } from "../../utils/getAddFeedRestorePath";
 import { FeedCard } from "../FeedCard";
-import { isExpectedResolutionUrl } from "./PlatformHint";
+import { getPremiumProfileUrl, isExpectedResolutionUrl } from "./PlatformHint";
+import { PricingDialogContext } from "@/features/subscriptionProducts";
+import { WORKSPACE_PREMIUM_FEED_COUNT_MAX } from "@/shared/workspaceCapacity";
 
 const NO_FEED_FOUND_CODES: string[] = [
   ApiErrorCode.FEED_INVALID,
@@ -32,6 +37,7 @@ interface UrlValidationResultProps {
   onRetryValidation: () => void;
   onFeedAdded?: (feedId: string, feedUrl: string) => void;
   onFeedRemoved?: (feedUrl: string) => void;
+  onManageFeeds?: () => void;
   /**
    * When set to the currently validated URL, the add is attempted automatically once
    * validation succeeds. Used to resume an add that was gated on the Reddit connection —
@@ -54,6 +60,7 @@ export const UrlValidationResult = ({
   onRetryValidation,
   onFeedAdded,
   onFeedRemoved,
+  onManageFeeds,
   autoAddUrl,
   isRestoredSearch,
 }: UrlValidationResultProps) => {
@@ -116,6 +123,19 @@ export const UrlValidationResult = ({
 
   const { data: userMeData } = useUserMe();
   const feedScope = useFeedScope();
+  const { onOpen: openPricing } = useContext(PricingDialogContext);
+  const profile = getPremiumProfileUrl(url);
+  const premiumError = addError ?? validationError;
+  const requiresPlan = premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
+  const premiumLimitReached = premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED;
+  const premiumUsage = validationData?.result.premiumFeedUsage;
+  const { data: counts, isPreviousData } = useUserFeeds(
+    { limit: 1, offset: 0 },
+    { enabled: premiumLimitReached && !!feedScope.workspaceId },
+  );
+  const feedCounts = isPreviousData ? undefined : counts;
+  const workspaceName = feedScope.workspaceName ?? feedScope.workspaceSlug;
+  const premiumLimit = feedCounts?.premiumFeedLimit;
   // In workspace scope the gate clears when the WORKSPACE's connection becomes active.
   const hasRedditConnected = feedScope.workspaceId
     ? feedScope.redditConnection?.status === "ACTIVE"
@@ -163,12 +183,7 @@ export const UrlValidationResult = ({
   }, [autoAddUrl, url, validationStatus, validationData, addedFeedId, isAdding]);
 
   const getButtonState = ():
-    | "default"
-    | "limit"
-    | "adding"
-    | "added"
-    | "limit-error"
-    | "removing" => {
+    "default" | "limit" | "adding" | "added" | "limit-error" | "removing" => {
     if (isRemoving) return "removing";
     if (addedFeedId) return "added";
     if (isAdding) return "adding";
@@ -179,6 +194,80 @@ export const UrlValidationResult = ({
   };
 
   const buttonState = getButtonState();
+
+  if (requiresPlan && profile && !feedScope.workspaceId) {
+    return (
+      <Alert.Root mt={3} status="info" variant="subtle">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Description>
+            <Stack gap={3} align="start">
+              <Text>
+                Get new posts from {profile.hint.platform} accounts in Discord with a paid plan.
+                Each account uses one premium feed slot. Choose Personal for 2 slots, or a workspace
+                plan for 5 or more.
+              </Text>
+              <PrimaryActionButton size="sm" onClick={() => openPricing()}>
+                Explore plans
+              </PrimaryActionButton>
+            </Stack>
+          </Alert.Description>
+        </Alert.Content>
+      </Alert.Root>
+    );
+  }
+
+  if (premiumLimitReached) {
+    const canUpgradeWorkspace =
+      !!feedScope.workspaceSlug &&
+      premiumLimit !== undefined &&
+      premiumLimit < WORKSPACE_PREMIUM_FEED_COUNT_MAX;
+    let limitMessage =
+      "Both personal premium feed slots are in use. Get more premium feed slots with a workspace plan, or remove a premium feed to add this one.";
+
+    if (workspaceName) {
+      limitMessage = premiumLimit
+        ? canUpgradeWorkspace
+          ? `All ${premiumLimit} premium feed slots in ${workspaceName} are in use. Upgrade your workspace to add more premium feeds, or remove a premium feed to add this one.`
+          : `All ${premiumLimit} premium feed slots in ${workspaceName} are in use. Remove a premium feed to add this one.`
+        : premiumError.message;
+    }
+
+    return (
+      <Alert.Root mt={3} status="warning" variant="subtle">
+        <Alert.Indicator />
+        <Alert.Content>
+          <Alert.Description>
+            <Stack gap={3} align="start">
+              <Text>{limitMessage}</Text>
+              <HStack gap={2} flexWrap="wrap">
+                {!feedScope.workspaceId && (
+                  <PrimaryActionButton size="sm" onClick={() => openPricing("workspace")}>
+                    Explore workspace plans
+                  </PrimaryActionButton>
+                )}
+                {canUpgradeWorkspace && feedScope.workspaceSlug && (
+                  <PrimaryActionButton size="sm" asChild>
+                    <Link
+                      to={pages.workspaceBilling(feedScope.workspaceSlug)}
+                      onClick={onManageFeeds}
+                    >
+                      Upgrade workspace
+                    </Link>
+                  </PrimaryActionButton>
+                )}
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={pages.userFeeds(feedScope)} onClick={onManageFeeds}>
+                    Manage feeds
+                  </Link>
+                </Button>
+              </HStack>
+            </Stack>
+          </Alert.Description>
+        </Alert.Content>
+      </Alert.Root>
+    );
+  }
 
   if (validationStatus === "loading") {
     return (
@@ -215,6 +304,14 @@ export const UrlValidationResult = ({
 
     const showRedirectNote = hasResolvedUrl && !isExpectedResolutionUrl(url);
     const redirectedFrom = showRedirectNote ? url : undefined;
+    let supportingText: string | undefined;
+
+    if (premiumUsage && !addedFeedId) {
+      const { used, limit } = premiumUsage;
+      supportingText = workspaceName
+        ? `This feed uses 1 premium slot. ${workspaceName} is using ${used} of ${limit}.`
+        : `This feed uses 1 premium slot. You’re using ${used} of ${limit} in your personal feeds.`;
+    }
 
     const feedCardState =
       buttonState === "limit" || buttonState === "limit-error"
@@ -225,6 +322,7 @@ export const UrlValidationResult = ({
       <Box mt={3}>
         <VisuallyHidden>Feed found.</VisuallyHidden>
         <FeedCard
+          key={feedUrl}
           feed={{
             title: displayTitle,
             domain: hostname,
@@ -237,6 +335,9 @@ export const UrlValidationResult = ({
           feedSettingsUrl={addedFeedId ? pages.userFeed(addedFeedId) : undefined}
           fullWidthAction
           redirectedFrom={redirectedFrom}
+          supportingText={supportingText}
+          previewEnabled
+          previewOpen
         />
         {addError && !isLimitReachedError && !isRedditConnectionRequiredAddError && (
           <Box mt={2}>

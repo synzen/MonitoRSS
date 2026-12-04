@@ -6,10 +6,6 @@ import {
   getDiscordUserIdFromPage,
   setSupporterStatusInDb,
 } from "../../helpers/paddle-db";
-import {
-  clearPremiumFeedsFeatureInDb,
-  enablePremiumFeedsFeatureInDb,
-} from "../../helpers/workspaces-db";
 
 // Metered platform-source provider feeds (twitter + instagram, the platforms
 // that need no provider credentials): the user pastes a plain profile URL,
@@ -113,12 +109,8 @@ for (const platform of PLATFORMS) {
 
       // A non-supporter's article daily limit is 0, so nothing ever delivers;
       // grant supporter status before the feed is created and clean up after.
-      // Platform URLs route through the provider only for metered (premium)
-      // feeds, so the premium rollout flag must be set too — without it
-      // validation falls through to a raw fetch of the pasted URL.
       const discordUserId = await getDiscordUserIdFromPage(page);
       await setSupporterStatusInDb(discordUserId);
-      await enablePremiumFeedsFeatureInDb(discordUserId);
 
       try {
         await searchDiscoveryFor(page, url);
@@ -193,7 +185,6 @@ for (const platform of PLATFORMS) {
 
         await deleteFeed(page, feedId as string);
       } finally {
-        await clearPremiumFeedsFeatureInDb(discordUserId);
         await clearSupporterStatusInDb(discordUserId);
       }
     });
@@ -207,12 +198,9 @@ for (const platform of PLATFORMS) {
       );
       test.setTimeout(60000);
 
-      // The metered-platform gate must be satisfied, or validation falls
-      // through to a raw fetch of the pasted URL and the 404 comes from the
-      // real site instead of the vendor double.
+      // Supporter status lets validation reach the vendor double.
       const discordUserId = await getDiscordUserIdFromPage(page);
       await setSupporterStatusInDb(discordUserId);
-      await enablePremiumFeedsFeatureInDb(discordUserId);
 
       try {
         // The missing handle must stay within the platform's handle cap so
@@ -237,7 +225,6 @@ for (const platform of PLATFORMS) {
           page.getByRole("button", { name: /^Add .+ feed$/i }),
         ).toHaveCount(0);
       } finally {
-        await clearPremiumFeedsFeatureInDb(discordUserId);
         await clearSupporterStatusInDb(discordUserId);
       }
     });
