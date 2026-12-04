@@ -338,6 +338,38 @@ describe("PricingDialog two-region layout", () => {
     expect(within(forYou).getByText(/1,000 articles per day, per feed/i)).toBeInTheDocument();
   });
 
+  it("advertises premium feeds on the Personal card and excludes them on the Free card", async () => {
+    renderDialog();
+
+    const forYou = await screen.findByRole("region", { name: /^for you$/i });
+    expect(within(forYou).getByText("2 premium feeds")).toBeInTheDocument();
+    expect(within(forYou).getByText("Premium feeds")).toBeInTheDocument();
+
+    // The count carries an accessible info popover, matching the workspace
+    // feature-row pattern for explanations. Closed popovers keep their bodies
+    // in the DOM, so assert on the sentence unique to this popover's copy.
+    const infoButton = within(forYou).getByRole("button", { name: /about premium feeds/i });
+    fireEvent.click(infoButton);
+
+    expect(
+      await screen.findByText(/counts as one of your feed slots/i),
+    ).toBeInTheDocument();
+  });
+
+  it("advertises the workspace premium feed range with a keyboard-accessible info popover", async () => {
+    renderDialog();
+
+    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    expect(within(forTeam).getByText("From 5 to 140 premium feeds")).toBeInTheDocument();
+
+    const infoButton = within(forTeam).getByRole("button", { name: /about premium feeds/i });
+    fireEvent.click(infoButton);
+
+    expect(
+      await screen.findByText(/capacity includes more premium feeds/),
+    ).toBeInTheDocument();
+  });
+
   it("shows the workspace reassurance line under the CTA", async () => {
     renderDialog();
 

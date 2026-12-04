@@ -760,6 +760,18 @@ const handlers = [
     });
   }),
 
+  http.post("/api/v1/user-feeds/preview-by-url", async () => {
+    return HttpResponse.json({
+      result: {
+        requestStatus: "SUCCESS",
+        articles: [
+          { title: "Example article", url: "https://example.com/article" },
+          { title: "Another recent article", url: "https://example.com/another-article" },
+        ],
+      },
+    });
+  }),
+
   http.post("/api/v1/user-feeds/url-validation", async ({ request }) => {
     const { url } = (await request.json()) as CreateUserFeedUrlValidationInput["details"];
 

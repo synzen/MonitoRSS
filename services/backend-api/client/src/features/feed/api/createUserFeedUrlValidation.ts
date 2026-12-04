@@ -1,4 +1,4 @@
-import { InferType, object, string } from "yup";
+import { InferType, number, object, string } from "yup";
 import fetchRest from "../../../utils/fetchRest";
 
 export interface CreateUserFeedUrlValidationInput {
@@ -17,6 +17,12 @@ const CreateUserFeedUrlValidationOutputSchema = object({
   result: object({
     resolvedToUrl: string().optional().nullable(),
     feedTitle: string().optional(),
+    premiumFeedUsage: object({
+      used: number().required(),
+      limit: number().required(),
+    })
+      .default(undefined)
+      .optional(),
   }),
 }).required();
 

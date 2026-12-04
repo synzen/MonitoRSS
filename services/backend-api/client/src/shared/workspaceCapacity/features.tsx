@@ -23,6 +23,50 @@ const EXTERNAL_PROPERTIES_INFO_BODY =
   "Pull extra images, links, or thumbnails from the linked article's own webpage " +
   `into your Discord message. Available on feeds with fewer than ${EXTERNAL_PROPERTIES_MAX_ARTICLES} articles.`;
 
+// Premium feed allowances mirror PREMIUM_FEED_ALLOWANCES in
+// services/backend-api/src/shared/utils/billing.ts: the personal rung, and the
+// workspace ladder mapping capacity detents to premium slots. The landing-page
+// pricing page mirrors the ladder too, so change both.
+export const PERSONAL_PREMIUM_FEED_COUNT = 2;
+const WORKSPACE_PREMIUM_FEED_LADDER = [
+  { capacity: 70, premiumFeeds: 5 },
+  { capacity: 140, premiumFeeds: 10 },
+  { capacity: 300, premiumFeeds: 20 },
+  { capacity: 500, premiumFeeds: 35 },
+  { capacity: 1000, premiumFeeds: 70 },
+  { capacity: 2000, premiumFeeds: 140 },
+] as const;
+
+/**
+ * The premium slots included at a workspace capacity: the largest ladder rung
+ * at or below it, mirroring resolveWorkspacePremiumAllowance's ladder walk.
+ */
+export const resolveWorkspacePremiumFeeds = (capacity: number) => {
+  const clamped = Math.min(
+    WORKSPACE_PREMIUM_FEED_LADDER[WORKSPACE_PREMIUM_FEED_LADDER.length - 1].capacity,
+    Math.max(WORKSPACE_PREMIUM_FEED_LADDER[0].capacity, capacity),
+  );
+
+  return (
+    [...WORKSPACE_PREMIUM_FEED_LADDER]
+      .reverse()
+      .find((rung) => rung.capacity <= clamped)?.premiumFeeds ??
+    WORKSPACE_PREMIUM_FEED_LADDER[0].premiumFeeds
+  );
+};
+
+export const WORKSPACE_PREMIUM_FEED_COUNT_MIN = WORKSPACE_PREMIUM_FEED_LADDER[0].premiumFeeds;
+export const WORKSPACE_PREMIUM_FEED_COUNT_MAX =
+  WORKSPACE_PREMIUM_FEED_LADDER[WORKSPACE_PREMIUM_FEED_LADDER.length - 1].premiumFeeds;
+
+export const PREMIUM_FEEDS_INFO_TITLE = "Premium feeds";
+// One edit point for the supported-platform list: a new platform is an append
+// here, and both info bodies pick it up.
+const PREMIUM_FEEDS_INFO_PREFIX =
+  "Track Twitter/X and Instagram profiles without an RSS link.";
+export const PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Each premium feed counts as one of your feed slots and is checked about once per hour.`;
+export const WORKSPACE_PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Each premium feed counts as one of the workspace's feed slots and is checked about once per hour. Higher capacity includes more premium feeds.`;
+
 interface WorkspaceFeature {
   label: string;
   // When present, the row renders a keyboard-focusable info popover next to the
@@ -43,6 +87,10 @@ export const WORKSPACE_FEATURES: WorkspaceFeature[] = [
   { label: "Everything in Personal" },
   { label: "Add unlimited teammates, free" },
   {
+    label: `From ${WORKSPACE_PREMIUM_FEED_COUNT_MIN} to ${WORKSPACE_PREMIUM_FEED_COUNT_MAX} premium feeds`,
+    info: { title: PREMIUM_FEEDS_INFO_TITLE, body: WORKSPACE_PREMIUM_FEEDS_INFO_BODY },
+  },
+  {
     label: EXTERNAL_PROPERTIES_LABEL,
     info: { title: EXTERNAL_PROPERTIES_INFO_TITLE, body: EXTERNAL_PROPERTIES_INFO_BODY },
   },
@@ -51,7 +99,7 @@ export const WORKSPACE_FEATURES: WorkspaceFeature[] = [
 // A keyboard-focusable "more info" disclosure for a feature row. Built on the
 // shared Popover (not a hover tooltip) so the explanation is reachable by
 // keyboard and touch, dismissible with Escape, and returns focus to the trigger.
-const FeatureInfoPopover = ({ title, body }: { title: string; body: string }) => {
+export const FeatureInfoPopover = ({ title, body }: { title: string; body: string }) => {
   // Pin focus restoration to the trigger explicitly. This popover lives inside a
   // modal Dialog whose own focus trap competes during the Escape sequence; the
   // popover's default restore-to-previously-focused can lose that race and drop

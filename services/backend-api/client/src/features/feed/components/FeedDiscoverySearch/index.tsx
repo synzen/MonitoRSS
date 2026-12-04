@@ -32,6 +32,9 @@ import {
   SearchOwnFeedHint,
   getNoResultsAnnouncement,
   getPlatformHint,
+  getPremiumProfileSearchHint,
+  getPremiumProfileUrl,
+  ProfileLinkHint,
 } from "./PlatformHint";
 import { getFeedCardPropsFromState } from "../../types/FeedActionState";
 import { createDiscoverySearchEvent } from "../../api/createDiscoverySearchEvent";
@@ -49,6 +52,7 @@ interface FeedDiscoverySearchProps {
   onSearchChange?: (query: string) => void;
   onFeedAdded?: (feedId: string, feedUrl: string) => void;
   onFeedRemoved?: (feedUrl: string) => void;
+  onManageFeeds?: () => void;
   /**
    * One-shot restore: initialize (and for URLs, validate) this query on mount. Used by the
    * OAuth returnTo round trip to put the user back into the search they were gated in.
@@ -78,6 +82,7 @@ export function useFeedDiscoverySearchState({
   onSearchChange,
   onFeedAdded,
   onFeedRemoved,
+  onManageFeeds,
 }: FeedDiscoverySearchProps) {
   const [inputValue, setInputValue] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
@@ -290,6 +295,7 @@ export function useFeedDiscoverySearchState({
     onRemove,
     onFeedAdded,
     onFeedRemoved,
+    onManageFeeds,
   };
 }
 
@@ -297,12 +303,14 @@ type SearchStateReturn = ReturnType<typeof useFeedDiscoverySearchState>;
 
 function getSearchAnnouncement(state: SearchStateReturn): string {
   if (!state.hasActiveSearch || state.isUrlInput) return "";
+  const profileHint = getPremiumProfileSearchHint(state.activeQuery);
   if (state.isSearching) return `Loading search results for ${state.activeQuery}`;
 
   if (state.hasCuratedError) {
     return `Failed to load search results for ${state.activeQuery}`;
   }
 
+  if (profileHint) return `${profileHint.description} ${profileHint.example}.`;
   if (state.totalResults === 0) return getNoResultsAnnouncement(state.activeQuery);
 
   return `${state.totalResults} result${state.totalResults !== 1 ? "s" : ""} for ${
@@ -349,6 +357,9 @@ export const FeedDiscoverySearchInput = ({ state }: { state: SearchStateReturn }
 
 export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn }) => {
   if (!state.hasActiveSearch) return null;
+  const profileSearchHint = !state.isUrlInput && getPremiumProfileSearchHint(state.activeQuery);
+  const profileUrl = state.isUrlInput ? getPremiumProfileUrl(state.normalizedUrl) : null;
+  const showPostHint = profileUrl?.isPost && state.validationStatus !== "success";
 
   if (state.isSearching) {
     return (
@@ -364,15 +375,18 @@ export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn
 
   if (state.hasCuratedError) {
     return (
-      <Alert.Root status="error" mt={3}>
-        <Alert.Indicator />
-        <Alert.Description>
-          Failed to load search results.{" "}
-          <Button variant="plain" colorPalette="brand" onClick={() => state.refetchCurated()}>
-            Retry
-          </Button>
-        </Alert.Description>
-      </Alert.Root>
+      <Stack mt={3}>
+        {profileSearchHint && <ProfileLinkHint hint={profileSearchHint} />}
+        <Alert.Root status="error">
+          <Alert.Indicator />
+          <Alert.Description>
+            Failed to load search results.{" "}
+            <Button variant="plain" colorPalette="brand" onClick={() => state.refetchCurated()}>
+              Retry
+            </Button>
+          </Alert.Description>
+        </Alert.Root>
+      </Stack>
     );
   }
 
@@ -387,6 +401,7 @@ export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn
         </Box>
       )}
       <Box mt={3}>
+        {profileSearchHint && <ProfileLinkHint hint={profileSearchHint} />}
         {state.totalResults > 0 && (
           <Stack
             as="ul"
@@ -425,7 +440,8 @@ export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn
             })}
           </Stack>
         )}
-        {state.isUrlInput && (
+        {showPostHint && <ProfileLinkHint hint={profileUrl.hint} />}
+        {state.isUrlInput && !showPostHint && (
           <UrlValidationResult
             url={state.normalizedUrl}
             validationStatus={
@@ -438,11 +454,12 @@ export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn
             onRetryValidation={state.handleRetryValidation}
             onFeedAdded={state.onFeedAdded}
             onFeedRemoved={state.onFeedRemoved}
+            onManageFeeds={state.onManageFeeds}
             autoAddUrl={state.autoAddUrl}
             isRestoredSearch={state.isRestoredQuery}
           />
         )}
-        {!state.isUrlInput && state.totalResults === 0 && (
+        {!state.isUrlInput && !profileSearchHint && state.totalResults === 0 && (
           <PlatformHint query={state.activeQuery} />
         )}
       </Box>

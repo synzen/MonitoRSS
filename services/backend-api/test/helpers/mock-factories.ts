@@ -147,7 +147,9 @@ export function createMockSupportersService(
             maxFeeds: personalBenefits.maxUserFeeds,
             maxDailyArticles: personalBenefits.maxDailyArticles,
             refreshRateSeconds: personalBenefits.refreshRateSeconds,
-            premiumFeedAllowance: PREMIUM_FEED_ALLOWANCES.personal,
+            premiumFeedAllowance: personalBenefits.isSupporter
+              ? PREMIUM_FEED_ALLOWANCES.personal
+              : 0,
             allowWebhooks: personalBenefits.isSupporter,
             allowCustomPlaceholders: personalBenefits.isSupporter,
             allowExternalProperties: personalBenefits.isSupporter,
@@ -170,14 +172,12 @@ export function createMockUsersService(
     status: string;
     data: Record<string, string>;
   }>,
-  featureFlags?: { premiumFeeds?: boolean },
 ): UserFeedsServiceDeps["usersService"] {
   return {
     getOrCreateUserByDiscordId: async (inputDiscordUserId: string) => ({
       id: userId ?? generateTestId(),
       discordUserId: discordUserId ?? inputDiscordUserId ?? "test-user",
       externalCredentials,
-      featureFlags,
     }),
     syncLookupKeys: async () => {},
   } as unknown as UserFeedsServiceDeps["usersService"];

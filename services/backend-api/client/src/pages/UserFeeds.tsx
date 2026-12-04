@@ -1116,6 +1116,7 @@ const UserFeedsInner: React.FC = () => {
                     onSearchChange={handleSearchChange}
                     onFeedAdded={handleUrlFeedAdded}
                     onFeedRemoved={handleUrlFeedRemoved}
+                    onManageFeeds={handleExitDiscovery}
                     initialQuery={inlineDiscoveryRestore?.query}
                     initialAutoAdd={inlineDiscoveryRestore?.autoAdd}
                     onInitialQueryConsumed={() => setInlineDiscoveryRestore(undefined)}
@@ -1225,6 +1226,7 @@ const UserFeedsInner: React.FC = () => {
                   onSearchChange={handleSearchChange}
                   onFeedAdded={handleUrlFeedAdded}
                   onFeedRemoved={handleUrlFeedRemoved}
+                  onManageFeeds={handleExitDiscovery}
                   initialQuery={inlineDiscoveryRestore?.query}
                   initialAutoAdd={inlineDiscoveryRestore?.autoAdd}
                   onInitialQueryConsumed={() => setInlineDiscoveryRestore(undefined)}

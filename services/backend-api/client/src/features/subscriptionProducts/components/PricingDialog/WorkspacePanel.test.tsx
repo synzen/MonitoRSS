@@ -106,7 +106,7 @@ describe("WorkspacePanel price announcer", () => {
     expect(screen.queryByText(/70 feeds per month/i)).not.toBeInTheDocument();
     // Capacity choices form a radio group, rather than reading as additional
     // purchasable plans or competing primary actions.
-    expect(screen.getAllByRole("radio", { name: /^\d[\d,]* feeds$/ })).toHaveLength(6);
+    expect(screen.getAllByRole("radio", { name: /^\d[\d,]* feeds \d+ premium$/ })).toHaveLength(6);
     expect(screen.queryByRole("button", { name: /subscribe/i })).not.toBeInTheDocument();
   });
 
@@ -115,9 +115,9 @@ describe("WorkspacePanel price announcer", () => {
 
     // Choosing the 300-feed pick commits instantly. The derived price is the
     // Tier 3 base plus 160 add-on feeds: 2000 + 160 * 50 = 10,000 minor units.
-    await userEvent.click(screen.getByRole("radio", { name: "300 feeds" }));
+    await userEvent.click(screen.getByRole("radio", { name: "300 feeds 20 premium" }));
 
-    await waitFor(() => expect(screen.getByRole("radio", { name: "300 feeds" })).toBeChecked());
+    await waitFor(() => expect(screen.getByRole("radio", { name: "300 feeds 20 premium" })).toBeChecked());
     expect(
       screen.queryByRole("spinbutton", { name: /or enter an exact/i }),
     ).not.toBeInTheDocument();
@@ -155,7 +155,7 @@ describe("WorkspacePanel price announcer", () => {
   it("offers the prescribed quick picks and clamps an out-of-range direct entry", async () => {
     renderPanel();
 
-    expect(screen.getByRole("radio", { name: "1,000 feeds" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "1,000 feeds 70 premium" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Custom" }));
     const input = screen.getByRole("spinbutton", { name: /or enter an exact feed capacity/i });
     fireEvent.change(input, { target: { value: "2100" } });
@@ -163,5 +163,18 @@ describe("WorkspacePanel price announcer", () => {
 
     await waitFor(() => expect(input).toHaveValue(2000));
     expect(screen.getByText(/choose a whole number from 70 to 2,000 feeds/i)).toBeInTheDocument();
+  });
+
+  it("advertises the premium feed range with a keyboard-accessible info popover", async () => {
+    renderPanel();
+
+    expect(screen.getByText("From 5 to 140 premium feeds")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /about premium feeds/i }));
+
+    expect(
+      await screen.findByText(/track twitter\/x and instagram profiles/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/capacity includes more premium feeds/)).toBeInTheDocument();
   });
 });

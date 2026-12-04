@@ -79,7 +79,8 @@ export const UpgradePrompt = ({
             (f) =>
               f.name === ProductFeature.Webhooks ||
               f.name === ProductFeature.Feeds ||
-              f.name === ProductFeature.RefreshRate,
+              f.name === ProductFeature.RefreshRate ||
+              f.name === ProductFeature.PremiumFeeds,
           )
           .map((feature) => (
             <HStack as="li" key={feature.name} gap={2}>
