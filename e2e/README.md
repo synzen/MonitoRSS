@@ -12,6 +12,8 @@ The E2E Docker stack (defined in `docker-compose.e2e.yml`) provides all required
 
 Run `npm run e2e:doctor` for a fast check of Docker daemon access, Docker Compose, and the Playwright Chromium installation. Pass a billing spec after `--`, or use `npm run e2e:doctor -- -- --project=e2e-paddle`, to include cloudflared and Paddle configuration checks.
 
+Set `E2E_MONGO_IMAGE` to run the stack with a different MongoDB image, such as `mongo:8.0` or `mongo:9.0`. The default is `mongo:7.0.2`.
+
 The runner writes logs to `e2e/logs/` (gitignored) that outlive the torn-down stack. **If a run fails, read `logs/combined.log` first** — it is the one file containing everything, top to bottom:
 
 - `logs/combined.log` — **read this first after a run ends.** Runner output + Playwright output + every container's logs + all host-side mock servers, concatenated under `===== SECTION =====` headers. Assembled on teardown.

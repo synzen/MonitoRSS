@@ -11,5 +11,4 @@ export function silenceLogger(): void {
   mock.method(logger, 'info', () => {});
   mock.method(logger, 'warn', () => {});
   mock.method(logger, 'error', () => {});
-  mock.method(logger, 'datadog', () => {});
 }

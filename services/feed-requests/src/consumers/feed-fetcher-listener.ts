@@ -184,7 +184,7 @@ export function createFeedFetcherListener({
 
   return {
     async onBrokerFetchRequestBatch(message: BatchRequestMessage) {
-      logger.datadog(`Received fetch batch request message`, {
+      logger.debug(`Received fetch batch request message`, {
         event: message,
       });
       await this.onBrokerFetchRequestBatchHandler(message);

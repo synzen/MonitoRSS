@@ -4,7 +4,7 @@ services:
   # --- Infrastructure ---
 
   mongo:
-    image: mongo:7.0.2
+    image: ${E2E_MONGO_IMAGE:-mongo:7.0.2}
     hostname: mongo
     restart: "no"
     tmpfs:

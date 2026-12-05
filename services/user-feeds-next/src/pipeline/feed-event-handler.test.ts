@@ -347,12 +347,12 @@ describe("feed-event-handler", () => {
   });
 
   describe("handleArticleDeliveryResult — debug-feed logging", () => {
-    async function captureDatadogLogs(
+    async function captureInfoLogs(
       run: () => Promise<void>
     ): Promise<Array<{ message: string; data?: unknown }>> {
       const calls: Array<{ message: string; data?: unknown }> = [];
-      const original = logger.datadog;
-      (logger as unknown as { datadog: unknown }).datadog = (
+      const original = logger.info;
+      (logger as unknown as { info: unknown }).info = (
         message: string,
         data?: unknown
       ) => {
@@ -361,14 +361,14 @@ describe("feed-event-handler", () => {
       try {
         await run();
       } finally {
-        (logger as unknown as { datadog: unknown }).datadog = original;
+        (logger as unknown as { info: unknown }).info = original;
       }
       return calls;
     }
 
     it("emits a Debug feed resolved line for debug feeds", async () => {
       const { publisher } = createMockPublisher();
-      const calls = await captureDatadogLogs(async () => {
+      const calls = await captureInfoLogs(async () => {
         await handleArticleDeliveryResult(
           {
             job: createJobData({
@@ -389,13 +389,13 @@ describe("feed-event-handler", () => {
       );
       assert.ok(
         resolved,
-        `expected a resolved datadog line, got: ${JSON.stringify(calls)}`
+        `expected a resolved telemetry line, got: ${JSON.stringify(calls)}`
       );
     });
 
     it("does not emit a resolved line for non-debug feeds", async () => {
       const { publisher } = createMockPublisher();
-      const calls = await captureDatadogLogs(async () => {
+      const calls = await captureInfoLogs(async () => {
         await handleArticleDeliveryResult(
           {
             job: createJobData({
