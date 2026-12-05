@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import 'source-map-support/register'
 import log from './utils/log'
 import setup from './utils/setup'
-import { isMonitoredChannel } from './utils/is-monitored-channel'
+import { createMonitoredDeliveryMetrics } from './utils/monitored-delivery-metrics'
 import { MikroORM } from '@mikro-orm/mongodb'
 import { GLOBAL_BLOCK_TYPE, RequestTimeoutError, RESTConsumer, RESTProducer } from '@synzen/discord-rest'
 import defaultConfig from './utils/config'
@@ -88,6 +88,7 @@ export interface ConsumerAppHandle {
 }
 
 export async function createConsumerApp(deps: ConsumerAppDeps): Promise<ConsumerAppHandle> {
+  const deliveryMetrics = createMonitoredDeliveryMetrics(deps.config.otlp?.service || 'discord-rest-listener-service')
   const { exit, config } = deps
   const initializedData = await setup(config)
   const { orm, amqpConnection, amqpChannelWrapper, pollInterval } = initializedData
@@ -180,11 +181,8 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     }
 
     if (result.status >= 200 && result.status < 300) {
-      if (isMonitoredChannel(job.route, config.monitoredChannelIds || [])) {
-        log.info(`Article delivered`, meta)
-      } else {
-        log.debug(`Article delivered`, result)
-      }
+      deliveryMetrics.recordSuccess(job.route, config.monitoredChannelIds || [])
+      log.debug(`Article delivered`, result)
     } else {
       log.warn(`Article delivery failed`, {
         ...meta,
@@ -369,6 +367,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
       await producer.close()
       await amqpConnection.close()
       await orm.close(true)
+      await deliveryMetrics.shutdown()
     },
   }
 }
