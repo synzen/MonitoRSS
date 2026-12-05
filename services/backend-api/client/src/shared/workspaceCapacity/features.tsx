@@ -63,7 +63,7 @@ export const PREMIUM_FEEDS_INFO_TITLE = "Premium feeds";
 // One edit point for the supported-platform list: a new platform is an append
 // here, and both info bodies pick it up.
 const PREMIUM_FEEDS_INFO_PREFIX =
-  "Track Twitter/X and Instagram profiles without an RSS link.";
+  "Track Twitter/X, Instagram, and TikTok profiles without an RSS link.";
 export const PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Each premium feed counts as one of your feed slots and is checked about once per hour.`;
 export const WORKSPACE_PREMIUM_FEEDS_INFO_BODY = `${PREMIUM_FEEDS_INFO_PREFIX} Each premium feed counts as one of the workspace's feed slots and is checked about once per hour. Higher capacity includes more premium feeds.`;
 

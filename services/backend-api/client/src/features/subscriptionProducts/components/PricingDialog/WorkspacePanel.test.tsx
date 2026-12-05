@@ -173,7 +173,7 @@ describe("WorkspacePanel price announcer", () => {
     await userEvent.click(screen.getByRole("button", { name: /about premium feeds/i }));
 
     expect(
-      await screen.findByText(/track twitter\/x and instagram profiles/i),
+      await screen.findByText(/track twitter\/x, instagram, and tiktok profiles/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/capacity includes more premium feeds/)).toBeInTheDocument();
   });

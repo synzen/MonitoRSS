@@ -166,7 +166,7 @@ services:
       # flow through as-is (set them in the environment for live runs),
       # matching comes from the installed package's matcher (NPM_TOKEN build).
       - PLATFORM_SOURCE_PROVIDER_API_KEY=${PLATFORM_SOURCE_PROVIDER_API_KEY:-}
-      - PLATFORM_SOURCE_PROVIDER_BASE_URL=http://host.docker.internal:${E2E_VENDOR_MOCK_PORT:-3007}
+      - PLATFORM_SOURCE_PROVIDER_BASE_URL=${E2E_PLATFORM_VENDOR_BASE_URL:-http://host.docker.internal:${E2E_VENDOR_MOCK_PORT:-3007}}
       # Provider-selection env vars flow through from the environment; the
       # package owns their names and defaults. Reddit defaults to
       # redditofficial here so the specs exercise the production path: the
@@ -207,7 +207,7 @@ services:
       - FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT=MonitoRSS
       # Same as feed-requests-service.
       - FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS=60
-      - PLATFORM_SOURCE_PROVIDER_BASE_URL=http://host.docker.internal:${E2E_VENDOR_MOCK_PORT:-3007}
+      - PLATFORM_SOURCE_PROVIDER_BASE_URL=${E2E_PLATFORM_VENDOR_BASE_URL:-http://host.docker.internal:${E2E_VENDOR_MOCK_PORT:-3007}}
       - PLATFORM_SOURCE_PROVIDER_API_KEY=${PLATFORM_SOURCE_PROVIDER_API_KEY:-}
       # Same as feed-requests-service.
       - PLATFORM_SOURCE_REDDIT_PROVIDER=${PLATFORM_SOURCE_REDDIT_PROVIDER:-redditofficial}

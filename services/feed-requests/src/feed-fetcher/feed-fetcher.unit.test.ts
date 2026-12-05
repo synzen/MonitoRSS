@@ -112,6 +112,33 @@ describe('FeedFetcherService', () => {
 
       assert.strictEqual(await res.text(), feedXml);
     });
+
+    it('uses a provider timeout only for the request that specifies it', async () => {
+      const shortTimeoutService = createFeedFetcherService({
+        defaultUserAgent,
+        requestTimeoutMs: 20,
+        objectFileStorage: {} as never,
+        cacheStorage: {} as never,
+        partitionedRequestsStore: {} as never,
+      });
+
+      agent
+        .get('https://rss-feed.com')
+        .intercept({ path: '/feed.xml' })
+        .reply(200, feedXml)
+        .delay(100);
+      await assert.rejects(shortTimeoutService.fetchFeedResponse(feedUrl));
+
+      agent
+        .get('https://rss-feed.com')
+        .intercept({ path: '/feed.xml' })
+        .reply(200, feedXml)
+        .delay(100);
+      const response = await shortTimeoutService.fetchFeedResponse(feedUrl, {
+        timeoutMs: 1000,
+      });
+      assert.strictEqual(await response.text(), feedXml);
+    });
   });
 
   describe('fetchAndSaveResponse', () => {

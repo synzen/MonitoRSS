@@ -129,6 +129,7 @@ interface FetchOptions {
   // POST support for platform provider adapters reaching vendor APIs.
   method?: string;
   body?: string;
+  timeoutMs?: number;
 }
 
 interface FetchResponse {
@@ -656,7 +657,7 @@ export function createFeedFetcherService({
 
       const timer = setTimeout(() => {
         controller.abort();
-      }, feedRequestTimeoutMs);
+      }, options?.timeoutMs ?? feedRequestTimeoutMs);
 
       // Necessary since passing If-None-Match header with empty string may cause a 200 when expecting 304
       const withoutEmptyHeaderVals = Object.entries(
