@@ -250,6 +250,7 @@ export function createUserFeedsHarness(): UserFeedsHarness {
           refreshRateSeconds:
             options.refreshRateSeconds ?? DEFAULT_REFRESH_RATE_SECONDS,
           isSupporter: options.isSupporter ?? false,
+          billingEnabled: options.billingEnabled,
           defaultMaxUserFeeds:
             options.defaultMaxUserFeeds ?? DEFAULT_MAX_USER_FEEDS,
           defaultRefreshRateSeconds:

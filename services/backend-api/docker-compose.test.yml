@@ -48,4 +48,5 @@ services:
     volumes:
       - ./src:/app/src
       - ./test:/app/test
+      - ./scripts:/app/scripts:ro
     command: bash -c "shopt -s globstar; ${TEST_COMMAND:-node --import tsx --test --test-concurrency=1 test/api/**/*.test.ts}"

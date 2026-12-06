@@ -1,5 +1,6 @@
 import dayjs from "dayjs";
 import type { Config } from "../../config";
+import premiumFeedPolicy from "../../shared/premium-feed-policy.json";
 import type { PatronsService } from "../patrons/patrons.service";
 import type { GuildSubscriptionsService } from "../guild-subscriptions/guild-subscriptions.service";
 import type { DiscordApiService } from "../discord-api/discord-api.service";
@@ -31,6 +32,8 @@ import type { GuildSubscriptionFormatted } from "../guild-subscriptions/types";
 import logger from "../../infra/logger";
 import {
   isBillingEnabled,
+  FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
+  PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
   PREMIUM_FEED_ALLOWANCES,
   resolveWorkspacePremiumAllowance,
   WORKSPACE_TIER_FEED_LIMITS,
@@ -50,7 +53,7 @@ export interface SupportersServiceDeps {
 export class SupportersService {
   readonly defaultMaxFeeds: number;
   readonly defaultRefreshRateSeconds: number;
-  readonly defaultSupporterRefreshRateSeconds = 120;
+  readonly defaultSupporterRefreshRateSeconds = premiumFeedPolicy.paidPlanMinimumIntervalSeconds;
   readonly defaultMaxUserFeeds: number;
   readonly defaultMaxWorkspaceFeeds?: number;
   readonly defaultMaxSupporterUserFeeds: number;
@@ -591,6 +594,7 @@ export class SupportersService {
 
       return {
         ...benefits,
+        premiumFeedRefreshRateFloorSeconds: 0,
         allowCustomPlaceholders: !benefits.dormant,
         allowExternalProperties: !benefits.dormant,
         articleRateLimits: [
@@ -613,7 +617,15 @@ export class SupportersService {
       refreshRateSeconds: benefits.refreshRateSeconds,
       premiumFeedAllowance: benefits.isSupporter
         ? PREMIUM_FEED_ALLOWANCES.personal
-        : 0,
+        : isBillingEnabled(this.deps.config)
+          ? PREMIUM_FEED_ALLOWANCES.freePersonal
+          : 0,
+      premiumFeedRefreshRateFloorSeconds:
+        isBillingEnabled(this.deps.config)
+          ? benefits.isSupporter
+            ? PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+            : FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+          : 0,
       allowWebhooks: benefits.isSupporter,
       allowCustomPlaceholders: benefits.allowCustomPlaceholders,
       allowExternalProperties: benefits.allowExternalProperties,

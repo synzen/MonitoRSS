@@ -133,7 +133,7 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   FEED_REQUEST_UNAUTHORIZED: "Request to feed failed (401 code)",
   REDDIT_CONNECTION_REQUIRED:
     "Reddit heavily rate-limits unauthenticated requests, so Reddit feeds need a connected account to fetch reliably. Connect your Reddit account and try again.",
-  PREMIUM_FEEDS_PLAN_REQUIRED: "Premium feeds require a paid plan",
+  PREMIUM_FEEDS_PLAN_REQUIRED: "Premium feeds are unavailable for this account or workspace right now",
   PREMIUM_FEEDS_LIMIT_REACHED:
     "Premium feed limit reached. Remove a premium feed or upgrade to add more.",
   FEED_CONNECTION_NOT_FOUND: "Feed connection was not found",

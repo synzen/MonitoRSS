@@ -1,4 +1,6 @@
 import { PADDLE_ENVIRONMENT } from "./paddleEnvironment";
+import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
+import { PERSONAL_PREMIUM_REFRESH_LABEL } from "@/shared/premiumFeedPolicy";
 
 export enum ProductKey {
   Free = "free",
@@ -89,7 +91,7 @@ export const TIER_CONFIGS: TierConfig[] = [
   {
     productId: ProductKey.Tier1,
     features: [
-      { name: ProductFeature.Feeds, description: "Track 35 news feeds", enabled: true },
+      { name: ProductFeature.Feeds, description: "Up to 35 feeds", enabled: true },
       {
         name: ProductFeature.ArticleLimit,
         description: "1000 articles daily per feed",
@@ -101,14 +103,22 @@ export const TIER_CONFIGS: TierConfig[] = [
         description: "Custom placeholders",
         enabled: true,
       },
-      { name: ProductFeature.RefreshRate, description: "2 minute refresh rate", enabled: true },
-      { name: ProductFeature.PremiumFeeds, description: "2 premium feeds", enabled: true },
+      {
+        name: ProductFeature.RefreshRate,
+        description: "Regular feeds checked every 2 minutes",
+        enabled: true,
+      },
+      {
+        name: ProductFeature.PremiumFeeds,
+        description: `Includes ${premiumFeedPolicy.personal.slots} premium feed${premiumFeedPolicy.personal.slots === 1 ? "" : "s"}, ${PERSONAL_PREMIUM_REFRESH_LABEL.toLowerCase()}`,
+        enabled: true,
+      },
     ],
   },
   {
     productId: ProductKey.Tier2,
     features: [
-      { name: ProductFeature.Feeds, description: "Track 70 news feeds", enabled: true },
+      { name: ProductFeature.Feeds, description: "From 70 feeds", enabled: true },
       {
         name: ProductFeature.ArticleLimit,
         description: "1000 articles daily per feed",
@@ -125,7 +135,11 @@ export const TIER_CONFIGS: TierConfig[] = [
         description: "External properties (scrape external links)*",
         enabled: true,
       },
-      { name: ProductFeature.RefreshRate, description: "2 minute refresh rate", enabled: true },
+      {
+        name: ProductFeature.RefreshRate,
+        description: "Regular feeds checked every 2 minutes",
+        enabled: true,
+      },
     ],
   },
   {
