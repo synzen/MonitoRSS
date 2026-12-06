@@ -99,7 +99,7 @@ export const CapacityPicker = ({
             return (
               <RadioCard.Item key={feeds} value={String(feeds)}>
                 <RadioCard.ItemHiddenInput />
-                <RadioCard.ItemControl>
+                <RadioCard.ItemControl borderColor="controlBorder">
                   <HStack gap={2} flex="1">
                     <RadioCard.ItemIndicator />
                     <RadioCard.ItemText fontWeight="medium">
@@ -111,7 +111,13 @@ export const CapacityPicker = ({
                           </Badge>
                         )}
                       </Box>
-                      <Box as="span" display="block" fontWeight="normal" color="fg.muted" fontSize="xs">
+                      <Box
+                        as="span"
+                        display="block"
+                        fontWeight="normal"
+                        color="fg.muted"
+                        fontSize="sm"
+                      >
                         <Box as="span" fontWeight="semibold">
                           {formatWorkspaceFeedNumber(resolveWorkspacePremiumFeeds(feeds))}
                         </Box>{" "}
@@ -125,7 +131,7 @@ export const CapacityPicker = ({
           })}
           <RadioCard.Item value="custom" data-testid="capacity-picker-custom-option">
             <RadioCard.ItemHiddenInput />
-            <RadioCard.ItemControl>
+            <RadioCard.ItemControl borderColor="controlBorder">
               <HStack gap={2} flex="1">
                 <RadioCard.ItemIndicator />
                 <RadioCard.ItemText fontWeight="medium">

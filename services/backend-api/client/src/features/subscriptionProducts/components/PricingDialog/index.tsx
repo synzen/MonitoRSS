@@ -1,12 +1,9 @@
-import { FaUser, FaUsers } from "react-icons/fa6";
 import {
   Box,
   Button,
-  Card,
   Flex,
   HStack,
   Heading,
-  Icon,
   Stack,
   Text,
   Spinner,
@@ -18,19 +15,16 @@ import { useNavigate } from "react-router-dom";
 import { captureException } from "@sentry/react";
 import { InlineErrorAlert } from "@/components/InlineErrorAlert";
 import { DestructiveActionButton } from "@/components/DestructiveActionButton";
-import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { FAQ } from "@/components/FAQ";
 import { ChangeSubscriptionDialog } from "../ChangeSubscriptionDialog";
 import { ConvertToWorkspacePrompt } from "../ConvertToWorkspacePrompt";
 import { getPlanDisplayName, pages, ProductKey } from "@/constants";
-import { FREE_DAILY_ARTICLE_LIMIT, PAID_DAILY_ARTICLE_LIMIT } from "@/constants/dailyArticleLimits";
-import { FREE_REFRESH_LABEL, PAID_REFRESH_LABEL } from "@/constants/refreshRates";
-import { PAID_PREMIUM_REFRESH_LABEL, usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
+import { usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
 import { usePaddleContext } from "../../contexts/PaddleContext";
 import { useUserMe } from "@/features/discordUser";
 import { notifySuccess } from "@/utils/notifySuccess";
 import formatCurrency from "@/utils/formatCurrency";
-import { usePricingData } from "@/features/subscriptionProducts";
+import { usePricingData } from "../../hooks";
 import { CreateWorkspaceDialog, findOwnedWorkspace, useWorkspaces } from "@/features/workspaces";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -40,16 +34,7 @@ import {
   DialogFooter,
   DialogCloseTrigger,
 } from "@/components/ui/dialog";
-import { WorkspacePanel, FeatureRow } from "./WorkspacePanel";
-import {
-  FeatureInfoPopover,
-  BRANDED_DELIVERY_INFO,
-  FREE_PERSONAL_PREMIUM_FEED_COUNT,
-  FREE_PREMIUM_FEEDS_INFO_BODY,
-  PERSONAL_PREMIUM_FEED_COUNT,
-  PREMIUM_FEEDS_INFO_BODY,
-  PREMIUM_FEEDS_INFO_TITLE,
-} from "@/shared/workspaceCapacity";
+import { PricingComparison } from "./PricingComparison";
 import type { PricingDialogTarget } from "../../contexts/PricingDialogContext";
 
 interface Props {
@@ -60,50 +45,6 @@ interface Props {
   // workspace region (scrolls it into view + focuses it) instead of the top.
   target?: PricingDialogTarget;
 }
-
-// Copy lives in named constants per client conventions (no magic strings) and so
-// the naming sweep can verify no "Tier N" leaks into user-facing strings.
-const REGION_FOR_YOU_LABEL = "For you";
-const REGION_FOR_TEAM_LABEL = "For your team, or a bigger you";
-const PERSONAL_FEED_COUNT = 35;
-
-const PERSONAL_FEATURES: Array<{
-  label: string;
-  detail?: string;
-  included: boolean;
-  info?: { title: string; body: string };
-}> = [
-  { label: `Up to ${PERSONAL_FEED_COUNT} feeds`, detail: PAID_REFRESH_LABEL, included: true },
-  {
-    label: `Includes ${PERSONAL_PREMIUM_FEED_COUNT} premium feed${PERSONAL_PREMIUM_FEED_COUNT === 1 ? "" : "s"}`,
-    detail: PAID_PREMIUM_REFRESH_LABEL,
-    included: true,
-    info: { title: PREMIUM_FEEDS_INFO_TITLE, body: PREMIUM_FEEDS_INFO_BODY },
-  },
-  {
-    label: `${PAID_DAILY_ARTICLE_LIMIT.toLocaleString()} articles per day, per feed`,
-    included: true,
-  },
-  { label: "Branded message delivery", included: true, info: BRANDED_DELIVERY_INFO },
-  { label: "Custom placeholders", included: true },
-];
-
-const SectionLabel = ({
-  icon,
-  color,
-  children,
-}: {
-  icon: React.ReactNode;
-  color: string;
-  children: React.ReactNode;
-}) => (
-  <HStack color={color}>
-    <Icon>{icon}</Icon>
-    <Heading size="sm" textTransform="uppercase" letterSpacing="wide">
-      {children}
-    </Heading>
-  </HStack>
-);
 
 interface ChangeSubscriptionDetails {
   prices: Array<{ priceId: string; quantity: number }>;
@@ -274,7 +215,11 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
     }
 
     onClose();
-    navigate(pages.workspaceBilling(workspaceNeedingBilling.slug, { feeds: feedCount }));
+    navigate(
+      pages.workspaceBilling(workspaceNeedingBilling.slug, {
+        feeds: feedCount,
+      }),
+    );
   };
 
   const changeSubscriptionDetailsWithProduct = changeSubscriptionDetails?.prices
@@ -335,7 +280,11 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
           // Carry the picked capacity into billing so the new workspace's plan
           // selection starts at the count the user chose on the slider, instead
           // of dropping it on the floor.
-          navigate(pages.workspaceBilling(slug, { feeds: chosenFeedCount ?? undefined }));
+          navigate(
+            pages.workspaceBilling(slug, {
+              feeds: chosenFeedCount ?? undefined,
+            }),
+          );
         }}
       />
       <DialogRoot
@@ -358,6 +307,7 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
         }}
       >
         <DialogContent
+          aria-labelledby="pricing-dialog-title"
           bg="none"
           shadow="none"
           maxHeight="100vh"
@@ -369,7 +319,7 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
             <Box mt={12} px={{ base: 2, md: 0 }}>
               <Stack gap={12} alignItems="center">
                 <Stack justifyContent="center" textAlign="center" gap={2}>
-                  <Heading as="h1" tabIndex={-1} ref={headingRef}>
+                  <Heading id="pricing-dialog-title" as="h1" tabIndex={-1} ref={headingRef}>
                     Pricing
                   </Heading>
                   <Text color="fg" fontSize="lg" fontWeight="light">
@@ -408,164 +358,27 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
                         Save 15% with a yearly plan!
                       </Badge>
                     </Stack>
-                    {/* Slim convert offer above the regions, shown only to an
-                        eligible existing workspace-tier personal subscriber.
-                        Renders nothing (no surrounding gap) when ineligible. */}
                     <ConvertToWorkspacePrompt variant="banner" />
-                    <Flex
-                      gap={6}
-                      direction={{ base: "column", lg: "row" }}
-                      align="stretch"
-                      width="100%"
-                      maxW="1100px"
-                    >
-                      {/* "For you": Free + Personal, stacked, narrower. */}
-                      <Stack
-                        as="section"
-                        aria-label={REGION_FOR_YOU_LABEL}
-                        flex="1"
-                        gap={3}
-                        minW={0}
-                      >
-                        <SectionLabel icon={<FaUser />} color="fg.muted">
-                          {REGION_FOR_YOU_LABEL}
-                        </SectionLabel>
-                        <Card.Root size="lg" flex="1">
-                          <Card.Header pb={0}>
-                            <Heading size="md">Free</Heading>
-                          </Card.Header>
-                          <Card.Body>
-                            <Stack gap={6}>
-                              <Text fontSize="4xl" fontWeight="bold" lineHeight="1">
-                                {freeDisplayPrice}
-                              </Text>
-                              <Stack as="ul" listStyleType="none" gap={2}>
-                                <FeatureRow included>
-                                  Up to 3 feeds
-                                  <Text as="span" display="block" fontSize="sm" color="fg.muted">
-                                    {FREE_REFRESH_LABEL}
-                                  </Text>
-                                </FeatureRow>
-                                <FeatureRow included>
-                                  <HStack as="span" gap={1} align="center">
-                                    <span>
-                                      Includes {FREE_PERSONAL_PREMIUM_FEED_COUNT} premium feed
-                                      {FREE_PERSONAL_PREMIUM_FEED_COUNT === 1 ? "" : "s"}
-                                    </span>
-                                    <FeatureInfoPopover
-                                      title={PREMIUM_FEEDS_INFO_TITLE}
-                                      body={FREE_PREMIUM_FEEDS_INFO_BODY}
-                                    />
-                                  </HStack>
-                                  <Text as="span" display="block" fontSize="sm" color="fg.muted">
-                                    {premiumRefreshLabels.free}
-                                  </Text>
-                                </FeatureRow>
-                                <FeatureRow included>
-                                  {FREE_DAILY_ARTICLE_LIMIT} articles per day, per feed
-                                </FeatureRow>
-                                <FeatureRow included={false}>
-                                  <HStack as="span" gap={1} align="center">
-                                    <span>Branded message delivery</span>
-                                    <FeatureInfoPopover {...BRANDED_DELIVERY_INFO} />
-                                  </HStack>
-                                </FeatureRow>
-                                <FeatureRow included={false}>Custom placeholders</FeatureRow>
-                              </Stack>
-                              {isOnFreePlan && (
-                                <Button width="100%" variant="outline" aria-disabled>
-                                  Current plan
-                                </Button>
-                              )}
-                            </Stack>
-                          </Card.Body>
-                        </Card.Root>
-                        <Card.Root size="lg" flex="1">
-                          <Card.Header pb={0}>
-                            <Heading size="md">Personal</Heading>
-                          </Card.Header>
-                          <Card.Body>
-                            <Stack gap={6}>
-                              <Stack gap={1}>
-                                <Text fontSize="4xl" fontWeight="bold" lineHeight="1">
-                                  {isLoading ? (
-                                    <Spinner colorPalette="brand" color="text.link" size="lg" />
-                                  ) : (
-                                    personalDisplayPrice
-                                  )}
-                                </Text>
-                                <Text color="fg.muted">
-                                  {interval === "month" ? "per month" : "per year"}
-                                </Text>
-                              </Stack>
-                              <Stack as="ul" listStyleType="none" gap={2}>
-                                {PERSONAL_FEATURES.map((f) => (
-                                  <FeatureRow key={f.label} included={f.included}>
-                                    <HStack as="span" gap={1} align="center">
-                                      <span>{f.label}</span>
-                                      {f.info && (
-                                        <FeatureInfoPopover
-                                          title={f.info.title}
-                                          body={f.info.body}
-                                        />
-                                      )}
-                                    </HStack>
-                                    {f.detail && (
-                                      <Text as="span" display="block" fontSize="sm" color="fg.muted">
-                                        {f.info?.title === PREMIUM_FEEDS_INFO_TITLE
-                                          ? premiumRefreshLabels.paid
-                                          : f.detail}
-                                      </Text>
-                                    )}
-                                  </FeatureRow>
-                                ))}
-                              </Stack>
-                              {isOnPersonalPlan && !isPersonalIntervalMismatch ? (
-                                <Button width="100%" variant="outline" aria-disabled>
-                                  Current plan
-                                </Button>
-                              ) : (
-                                <PrimaryActionButton
-                                  width="100%"
-                                  onClick={() =>
-                                    onClickPrice(personalPrice?.id, ProductKey.Tier1, false)
-                                  }
-                                >
-                                  {isPersonalIntervalMismatch
-                                    ? `Switch to ${interval === "year" ? "yearly" : "monthly"} billing`
-                                    : "Choose Personal"}
-                                </PrimaryActionButton>
-                              )}
-                            </Stack>
-                          </Card.Body>
-                        </Card.Root>
-                      </Stack>
-                      {/* "For your team, or a bigger you": Workspace, dominant. */}
-                      <Stack
-                        as="section"
-                        ref={workspaceRegionRef}
-                        tabIndex={-1}
-                        outline="none"
-                        aria-label={REGION_FOR_TEAM_LABEL}
-                        flex="1.4"
-                        gap={3}
-                        minW={0}
-                      >
-                        <SectionLabel icon={<FaUsers />} color="text.link">
-                          {REGION_FOR_TEAM_LABEL}
-                        </SectionLabel>
-                        <WorkspacePanel
-                          interval={interval}
-                          pricing={getWorkspaceFeedPricing(interval)}
-                          ownsWorkspaceNeedingBilling={!!workspaceNeedingBilling}
-                          // Opened from the feed-limit wall: the user came for
-                          // capacity, so start the sizer expanded.
-                          defaultSizerOpen={target === "workspace"}
-                          onCreateWorkspace={onChooseWorkspace}
-                          onGoToWorkspace={onGoToOwnedWorkspace}
-                        />
-                      </Stack>
-                    </Flex>
+                    <PricingComparison
+                      interval={interval}
+                      freePrice={freeDisplayPrice}
+                      personalPrice={personalDisplayPrice}
+                      freeRefresh={premiumRefreshLabels.free}
+                      paidRefresh={premiumRefreshLabels.paid}
+                      workspaceRefresh={premiumRefreshLabels.workspace}
+                      workspacePricing={getWorkspaceFeedPricing(interval)}
+                      isOnFreePlan={isOnFreePlan}
+                      isOnPersonalPlan={isOnPersonalPlan}
+                      isPersonalIntervalMismatch={isPersonalIntervalMismatch}
+                      ownsWorkspaceNeedingBilling={!!workspaceNeedingBilling}
+                      focusWorkspace={target === "workspace"}
+                      workspaceRegionRef={workspaceRegionRef}
+                      onChoosePersonal={() =>
+                        onClickPrice(personalPrice?.id, ProductKey.Tier1, false)
+                      }
+                      onChooseWorkspace={onChooseWorkspace}
+                      onGoToWorkspace={onGoToOwnedWorkspace}
+                    />
                   </>
                 )}
                 {userSubscription?.product.key !== ProductKey.Free && (

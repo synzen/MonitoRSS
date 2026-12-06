@@ -1,6 +1,6 @@
 {
   "freePersonal": { "slots": 1, "minimumIntervalSeconds": 86400 },
-  "personal": { "slots": 2 },
+  "personal": { "slots": 3, "minimumIntervalSeconds": 10800 },
   "paidPlanMinimumIntervalSeconds": 120,
   "defaultProviderMinimumIntervalSeconds": 3600,
   "workspace": [

@@ -14,7 +14,7 @@ const content = fs.readFileSync(source, "utf8").replace(/\r\n/g, "\n");
 const policy = JSON.parse(content);
 const nonnegative = value => Number.isInteger(value) && value >= 0;
 if (!nonnegative(policy.freePersonal?.slots) || !nonnegative(policy.personal?.slots) ||
-    !nonnegative(policy.freePersonal?.minimumIntervalSeconds) ||
+    !nonnegative(policy.freePersonal?.minimumIntervalSeconds) || !nonnegative(policy.personal?.minimumIntervalSeconds) ||
     !nonnegative(policy.paidPlanMinimumIntervalSeconds) ||
     !nonnegative(policy.defaultProviderMinimumIntervalSeconds) ||
     !Array.isArray(policy.workspace) || policy.workspace.length === 0 ||

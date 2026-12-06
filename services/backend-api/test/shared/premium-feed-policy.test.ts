@@ -28,6 +28,28 @@ describe("premium feed policy snapshots", () => {
       assert.equal(data.providerMinimumIntervalSeconds, 172800);
       assert.equal(data.freeMinimumIntervalSeconds, 172800);
       assert.equal(data.personalMinimumIntervalSeconds, 172800);
+      assert.equal(data.workspaceMinimumIntervalSeconds, 172800);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("reports distinct personal and workspace premium intervals", async () => {
+    const app = Fastify();
+    app.decorateRequest("container", null);
+    app.addHook("onRequest", async request => {
+      request.container = { config: {
+        BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS: 3600,
+        BACKEND_API_DEFAULT_REFRESH_RATE_MINUTES: 20,
+      } } as unknown as Container;
+    });
+    await app.register(supporterSubscriptionsRoutes, { prefix: "/subscription-products" });
+    try {
+      const response = await app.inject({ method: "GET", url: "/subscription-products/premium-feed-policy" });
+      const { data } = response.json();
+      assert.equal(data.personal.slots, 3);
+      assert.equal(data.personalMinimumIntervalSeconds, 10800);
+      assert.equal(data.workspaceMinimumIntervalSeconds, 3600);
     } finally {
       await app.close();
     }

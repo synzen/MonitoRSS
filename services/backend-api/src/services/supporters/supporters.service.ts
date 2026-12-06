@@ -33,6 +33,7 @@ import logger from "../../infra/logger";
 import {
   isBillingEnabled,
   FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
+  PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
   PREMIUM_FEED_ALLOWANCES,
   resolveWorkspacePremiumAllowance,
   WORKSPACE_TIER_FEED_LIMITS,
@@ -620,8 +621,10 @@ export class SupportersService {
           ? PREMIUM_FEED_ALLOWANCES.freePersonal
           : 0,
       premiumFeedRefreshRateFloorSeconds:
-        !benefits.isSupporter && isBillingEnabled(this.deps.config)
-          ? FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+        isBillingEnabled(this.deps.config)
+          ? benefits.isSupporter
+            ? PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+            : FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
           : 0,
       allowWebhooks: benefits.isSupporter,
       allowCustomPlaceholders: benefits.allowCustomPlaceholders,

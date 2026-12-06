@@ -113,7 +113,8 @@ const handlers = [
   http.get("/api/v1/subscription-products/premium-feed-policy", () =>
     HttpResponse.json({ data: {
       freeMinimumIntervalSeconds: Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
-      personalMinimumIntervalSeconds: Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+      personalMinimumIntervalSeconds: Math.max(premiumFeedPolicy.personal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+      workspaceMinimumIntervalSeconds: Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
     } }),
   ),
   http.get("/api/v1/subscription-products/update-preview", async () => {

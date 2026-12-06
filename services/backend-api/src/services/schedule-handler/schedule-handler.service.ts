@@ -31,6 +31,7 @@ import { UserExternalCredentialType } from "../../repositories/shared/enums";
 import logger from "../../infra/logger";
 import {
   FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
+  PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
   isBillingEnabled,
 } from "../../shared/utils/billing";
 
@@ -547,6 +548,9 @@ export class ScheduleHandlerService {
         this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
       defaultPremiumFloorSeconds: isBillingEnabled(this.deps.config)
         ? FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+        : 0,
+      supporterPremiumFloorSeconds: isBillingEnabled(this.deps.config)
+        ? PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
         : 0,
     };
   }

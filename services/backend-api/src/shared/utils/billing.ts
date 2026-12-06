@@ -62,6 +62,8 @@ export const PREMIUM_FEED_ALLOWANCES = {
 
 export const FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS =
   premiumFeedPolicy.freePersonal.minimumIntervalSeconds;
+export const PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS =
+  premiumFeedPolicy.personal.minimumIntervalSeconds;
 
 export function workspaceTierSupportsAdditionalFeeds(
   productKey: string,

@@ -1,6 +1,6 @@
 import { PADDLE_ENVIRONMENT } from "./paddleEnvironment";
 import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
-import { PAID_PREMIUM_REFRESH_LABEL } from "@/shared/premiumFeedPolicy";
+import { PERSONAL_PREMIUM_REFRESH_LABEL } from "@/shared/premiumFeedPolicy";
 
 export enum ProductKey {
   Free = "free",
@@ -110,7 +110,7 @@ export const TIER_CONFIGS: TierConfig[] = [
       },
       {
         name: ProductFeature.PremiumFeeds,
-        description: `Includes ${premiumFeedPolicy.personal.slots} premium feed${premiumFeedPolicy.personal.slots === 1 ? "" : "s"}, ${PAID_PREMIUM_REFRESH_LABEL.toLowerCase()}`,
+        description: `Includes ${premiumFeedPolicy.personal.slots} premium feed${premiumFeedPolicy.personal.slots === 1 ? "" : "s"}, ${PERSONAL_PREMIUM_REFRESH_LABEL.toLowerCase()}`,
         enabled: true,
       },
     ],

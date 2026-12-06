@@ -164,7 +164,7 @@ describe("UrlValidationResult", () => {
       [
         {},
         "/feeds",
-        "Your free plan includes 1 premium feed, checked daily. Remove premium feeds until a slot is free, or view plans for more slots.",
+        "Your free plan includes 1 premium feed, every 24 hours. Remove premium feeds until a slot is free, or view plans for more slots.",
         1,
       ],
       [
@@ -194,7 +194,7 @@ describe("UrlValidationResult", () => {
     });
 
     it("opens workspace pricing when personal premium slots are full", async () => {
-      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 2 } });
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 3 } });
       const { user } = renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) });
       await user.click(screen.getByRole("button", { name: "Explore workspace plans" }));
       expect(mockOpenPricing).toHaveBeenCalledWith("workspace");

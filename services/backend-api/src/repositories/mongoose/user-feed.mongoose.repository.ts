@@ -2810,6 +2810,7 @@ export class UserFeedMongooseRepository
       defaultRefreshRateSeconds,
       premiumFloorSeconds,
       defaultPremiumFloorSeconds = 0,
+      supporterPremiumFloorSeconds = 0,
     } = input;
 
     const allSupporterUserIds = supporterLimits.flatMap(
@@ -2895,6 +2896,7 @@ export class UserFeedMongooseRepository
         rateOpsForGroup(
           { "user.discordUserId": { $in: discordUserIds }, workspaceId: null },
           refreshRateSeconds,
+          supporterPremiumFloorSeconds,
         ),
       ),
       ...rateOpsForGroup(
@@ -3032,6 +3034,7 @@ export class UserFeedMongooseRepository
       defaultRefreshRateSeconds,
       premiumFloorSeconds,
       defaultPremiumFloorSeconds = 0,
+      supporterPremiumFloorSeconds = 0,
     } = input;
     const allSupporterUserIds = supporterLimits.flatMap(
       (s) => s.discordUserIds,
@@ -3041,6 +3044,7 @@ export class UserFeedMongooseRepository
       const premiumRateSeconds = resolvePremiumFeedIntervalSeconds(
         refreshRateSeconds,
         premiumFloorSeconds,
+        supporterPremiumFloorSeconds,
       );
       const cursor = this.model
         .find({
@@ -3057,7 +3061,7 @@ export class UserFeedMongooseRepository
             },
             {
               isMeteredPlatformFeed: true,
-              userRefreshRateSeconds: { $lt: premiumFloorSeconds },
+              userRefreshRateSeconds: { $lt: Math.max(premiumFloorSeconds, supporterPremiumFloorSeconds) },
             },
           ],
         })
@@ -3072,7 +3076,7 @@ export class UserFeedMongooseRepository
           userRefreshRateSeconds:
             feed.isMeteredPlatformFeed &&
             typeof feed.userRefreshRateSeconds === "number"
-              ? Math.max(feed.userRefreshRateSeconds, premiumFloorSeconds)
+              ? Math.max(feed.userRefreshRateSeconds, premiumFloorSeconds, supporterPremiumFloorSeconds)
               : (feed.userRefreshRateSeconds as number | undefined),
           isMeteredPlatformFeed: feed.isMeteredPlatformFeed as boolean | undefined,
           newRefreshRateSeconds:

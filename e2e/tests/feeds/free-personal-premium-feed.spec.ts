@@ -29,10 +29,9 @@ test.describe("Free personal premium feed", () => {
     "Requires the hosted billing-enabled local dev stack",
   );
 
-  test("allows one premium profile and limits it to a daily check", async (
-    { page },
-    testInfo,
-  ) => {
+  test("allows one premium profile and limits it to a daily check", async ({
+    page,
+  }, testInfo) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 1440, height: 1100 });
 
@@ -59,33 +58,39 @@ test.describe("Free personal premium feed", () => {
         pricingDialog.getByRole("heading", { name: "Pricing", level: 1 }),
       ).toBeVisible({ timeout: 15000 });
 
-      const freePlan = pricingDialog.getByRole("region", { name: /^for you$/i });
-      await expect(freePlan.getByRole("heading", { name: /^Free$/ })).toBeVisible();
+      const freePlan = pricingDialog.getByRole("region", {
+        name: /^for you$/i,
+      });
+      await expect(
+        freePlan.getByRole("heading", { name: /^Free$/ }),
+      ).toBeVisible();
       await expect(
         freePlan.getByRole("button", { name: "Current plan" }),
       ).toBeVisible();
+      const comparison = pricingDialog.getByRole("table", {
+        name: "Plan features and limits",
+      });
+      const premiumRow = comparison.getByRole("row", {
+        name: /premium feeds track/i,
+      });
       await expect(
-        freePlan.getByText("Includes 1 premium feed", { exact: true }),
+        premiumRow.getByRole("cell", { name: "1", exact: true }),
       ).toBeVisible();
-      const premiumInfoButton = freePlan
-        .getByRole("list")
-        .filter({ hasText: "Includes 1 premium feed" })
-        .getByRole("button", { name: "About premium feeds" });
-      const premiumPopoverId = await premiumInfoButton.getAttribute("aria-controls");
-      expect(premiumPopoverId).toBeTruthy();
-      await premiumInfoButton.click();
-      const premiumInfoPopover = page.locator(`[id="${premiumPopoverId}"]`);
-      await expect(premiumInfoPopover).toBeVisible();
-      await expect(premiumInfoPopover).toContainText(
-        "Track Twitter/X, Instagram, and TikTok profiles without an RSS link.",
-      );
+      await expect(comparison.getByText("Every 24 hours")).toBeVisible();
+      await expect(
+        comparison.getByText(
+          /track Twitter\/X, Instagram, and TikTok profiles without an RSS link/i,
+        ),
+      ).toBeVisible();
       await capture("free-plan-premium-feed-pricing.png");
 
       await searchDiscoveryFor(page, "https://www.instagram.com/instagram/");
       const addButton = page.getByRole("button", { name: /^Add .+ feed$/i });
       await expect(addButton).toBeVisible({ timeout: 30000 });
       await addButton.click();
-      await expect(page.getByRole("heading", { name: /1 feed added!/ })).toBeVisible({
+      await expect(
+        page.getByRole("heading", { name: /1 feed added!/ }),
+      ).toBeVisible({
         timeout: 30000,
       });
 
@@ -150,10 +155,7 @@ test.describe("Free personal premium feed", () => {
         page.getByRole("textbox", { name: "Scheduled time 1" }),
       ).toHaveValue("09:00");
 
-      await searchDiscoveryFor(
-        page,
-        "https://www.instagram.com/natgeo/",
-      );
+      await searchDiscoveryFor(page, "https://www.instagram.com/natgeo/");
       await expect(
         page.getByText(
           "Your free plan includes 1 premium feed, checked daily. Remove premium feeds until a slot is free, or view plans for more slots.",

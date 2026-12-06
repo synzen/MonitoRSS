@@ -353,26 +353,27 @@ describe("UserFeedsService", { concurrency: true }, () => {
           { url: OTHER_PLATFORM_URL },
         );
 
-        assert.deepStrictEqual(result.premiumFeedUsage, { used: 1, limit: 2 });
+        assert.deepStrictEqual(result.premiumFeedUsage, { used: 1, limit: 3 });
       });
 
-      it("allows the 2nd personal premium feed and blocks the 3rd", async () => {
+      it("allows the 3rd personal premium feed and blocks the 4th", async () => {
         const ctx = await harness.createContext({
           ...supporterOptions,
-          feedHandler: { url: "https://x.com/user2", feedTitle: "X" },
+          feedHandler: { url: "https://x.com/user3", feedTitle: "X" },
         });
 
         await ctx.createFeed({ url: "https://x.com/user0" });
+        await ctx.createFeed({ url: "https://x.com/user1" });
 
         await ctx.service.addFeed(
           { discordUserId: ctx.discordUserId, userAccessToken: "token" },
-          { url: "https://x.com/user1" },
+          { url: "https://x.com/user2" },
         );
 
         await assert.rejects(
           ctx.service.addFeed(
             { discordUserId: ctx.discordUserId, userAccessToken: "token" },
-            { url: "https://x.com/user2" },
+            { url: "https://x.com/user3" },
           ),
           PremiumFeedsLimitReachedException,
         );
@@ -445,7 +446,6 @@ describe("UserFeedsService", { concurrency: true }, () => {
 
         await ctx.createFeed({ url: "https://x.com/user0" });
 
-        // The 2nd (and last allowance slot).
         const feed = await addOtherPlatform(ctx);
 
         await assert.doesNotReject(
@@ -459,18 +459,19 @@ describe("UserFeedsService", { concurrency: true }, () => {
       it("blocks URL-changing a non-premium feed to platform beyond the allowance", async () => {
         const ctx = await harness.createContext({
           ...supporterOptions,
-          feedHandler: { url: "https://x.com/user2", feedTitle: "X" },
+          feedHandler: { url: "https://x.com/user3", feedTitle: "X" },
         });
 
         await ctx.createFeed({ url: "https://x.com/user0" });
         await ctx.createFeed({ url: "https://x.com/user1" });
+        await ctx.createFeed({ url: "https://x.com/user2" });
 
         const regular = await ctx.createFeed({});
 
         await assert.rejects(
           ctx.service.updateFeedById(
             { id: regular.id },
-            { url: "https://x.com/user2" },
+            { url: "https://x.com/user3" },
           ),
           PremiumFeedsLimitReachedException,
         );

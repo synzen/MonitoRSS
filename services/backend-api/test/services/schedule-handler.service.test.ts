@@ -689,6 +689,33 @@ describe("ScheduleHandlerService", { concurrency: true }, () => {
   });
 
   describe("runMaintenanceOperations", { concurrency: false }, () => {
+    it("synchronizes personal premium feeds to their plan floor without slowing regular feeds", async () => {
+      const ctx = harness.createContext();
+      const userId = ctx.generateId();
+      const premium = await ctx.createFeedForUser(userId, {
+        refreshRateSeconds: 3600,
+        userRefreshRateSeconds: 3600,
+        isMeteredPlatformFeed: true,
+      });
+      const regular = await ctx.createFeedForUser(userId, { refreshRateSeconds: 600 });
+      const input = {
+        supporterLimits: [{ discordUserIds: [userId], refreshRateSeconds: 120 }],
+        defaultRefreshRateSeconds: 1200,
+        premiumFloorSeconds: 3600,
+        supporterPremiumFloorSeconds: 10800,
+      };
+      const changes = [];
+      for await (const feed of ctx.userFeedRepository.iterateFeedsForRefreshRateSync(input)) {
+        if (feed.id === premium.id) changes.push(feed);
+      }
+      assert.strictEqual(changes[0]?.newRefreshRateSeconds, 10800);
+      assert.strictEqual(changes[0]?.userRefreshRateSeconds, 10800);
+      await ctx.userFeedRepository.syncRefreshRates(input);
+      const updated = await ctx.findById(premium.id);
+      assert.strictEqual(updated?.refreshRateSeconds, 10800);
+      assert.ok(!updated?.userRefreshRateSeconds);
+      assert.strictEqual((await ctx.findById(regular.id))?.refreshRateSeconds, 120);
+    });
     it("updates feed refresh rates based on supporter benefits", async () => {
       const ctx = harness.createContext();
       const supporterDiscordUserId = ctx.generateId();

@@ -472,6 +472,7 @@ export interface RefreshRateSyncInput {
   premiumFloorSeconds: number;
   // Free personal premium feeds use a separate daily floor.
   defaultPremiumFloorSeconds?: number;
+  supporterPremiumFloorSeconds?: number;
 }
 
 export interface MaxDailyArticlesSyncInput {

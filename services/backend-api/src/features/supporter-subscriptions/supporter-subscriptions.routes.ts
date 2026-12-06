@@ -36,6 +36,11 @@ export async function supporterSubscriptionsRoutes(
         personalMinimumIntervalSeconds: resolvePremiumFeedIntervalSeconds(
           premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
           providerMinimumIntervalSeconds,
+          premiumFeedPolicy.personal.minimumIntervalSeconds,
+        ),
+        workspaceMinimumIntervalSeconds: resolvePremiumFeedIntervalSeconds(
+          premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
+          providerMinimumIntervalSeconds,
         ),
       },
     };
