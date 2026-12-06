@@ -75,7 +75,19 @@ export const FormSchema = object({
 
 type FormValues = InferType<typeof FormSchema>;
 
-const formatMinutes = (seconds: number) => (seconds / 60).toFixed(1);
+const DAILY_REFRESH_RATE_SECONDS = 24 * 60 * 60;
+const formatRefreshInterval = (seconds: number) => {
+  if (
+    seconds >= DAILY_REFRESH_RATE_SECONDS &&
+    seconds % DAILY_REFRESH_RATE_SECONDS === 0
+  ) {
+    const days = seconds / DAILY_REFRESH_RATE_SECONDS;
+
+    return `${days} day${days === 1 ? "" : "s"}`;
+  }
+
+  return `${(seconds / 60).toFixed(1)} minutes`;
+};
 
 // The backend owns the refresh-rate policy (plan floor, platform-provider
 // floor, maximum) and returns the effective limits on the feed; the dialog
@@ -105,26 +117,26 @@ const buildRateNotAllowedError = (
 
   if (limits.limitedBy === "platform") {
     return {
-      message: `This premium feed can only be checked once every ${formatMinutes(
+      message: `This premium feed can only be checked once every ${formatRefreshInterval(
         limits.minimumSeconds,
-      )} minutes or more.`,
+      )} or more.`,
       canUpgrade: false,
     };
   }
 
   if (!limits.canUpgrade) {
     return {
-      message: `The fastest refresh rate available is every ${formatMinutes(
+      message: `The fastest refresh rate available is every ${formatRefreshInterval(
         limits.minimumSeconds,
-      )} minutes.`,
+      )}.`,
       canUpgrade: false,
     };
   }
 
   return {
-    message: `Your current plan only allows checking this feed once every ${formatMinutes(
+    message: `Your current plan only allows checking this feed once every ${formatRefreshInterval(
       limits.minimumSeconds,
-    )} minutes or more.`,
+    )} or more.`,
     canUpgrade: true,
   };
 };
@@ -236,6 +248,10 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
   const scheduleTimes = watch("scheduleTimes");
   const scheduleTimezone = watch("scheduleTimezone");
   const scheduleDays = watch("scheduleDays");
+  const maxScheduleTimes =
+    feed.refreshRateLimits.minimumSeconds >= DAILY_REFRESH_RATE_SECONDS
+      ? 1
+      : MAX_SCHEDULE_TIMES;
 
   const nextFetchText =
     scheduleMode === "scheduled" && scheduleTimezone
@@ -265,6 +281,16 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
           setSubmitError({
             message: "Add at least one valid delivery time.",
             canUpgrade: false,
+          });
+
+          return;
+        }
+
+        if (times.length > maxScheduleTimes) {
+          setSubmitError({
+            message:
+              "This premium feed can be scheduled at most once per day.",
+            canUpgrade: feed.refreshRateLimits.canUpgrade,
           });
 
           return;
@@ -382,12 +408,12 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
                             {feed.refreshRateLimits.limitedBy === "platform" ? (
                               <>
                                 This premium feed can be checked as often as every{" "}
-                                {formatMinutes(feed.refreshRateLimits.minimumSeconds)} minutes.
+                                {formatRefreshInterval(feed.refreshRateLimits.minimumSeconds)}.
                               </>
                             ) : (
                               <>
                                 Your plan allows checking as often as every{" "}
-                                {formatMinutes(feed.refreshRateLimits.minimumSeconds)} minutes.
+                                {formatRefreshInterval(feed.refreshRateLimits.minimumSeconds)}.
                                 {feed.refreshRateLimits.canUpgrade &&
                                   " Lower rates are available on paid plans."}
                               </>
@@ -402,7 +428,11 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
                   value="scheduled"
                   selected={scheduleMode === "scheduled"}
                   title="At scheduled times"
-                  description="Delivered once within about 10 minutes after each time you pick, e.g. every weekday around 09:00. Your interval is kept and applies again if you switch back."
+                  description={
+                    maxScheduleTimes === 1
+                      ? "Checked at your chosen time, at most once per day."
+                      : "Delivered once within about 10 minutes after each time you pick, e.g. every weekday around 09:00. Your interval is kept and applies again if you switch back."
+                  }
                 >
                   <Controller
                     key="schedule-times"
@@ -424,6 +454,7 @@ export const EditDeliveryScheduleDialog: React.FC<Props> = ({
                           setValue("scheduleTimezone", tz, { shouldDirty: true })
                         }
                         timezoneError={errors.scheduleTimezone?.message}
+                        maxTimes={maxScheduleTimes}
                         hideNextFetchPreview
                       />
                     )}

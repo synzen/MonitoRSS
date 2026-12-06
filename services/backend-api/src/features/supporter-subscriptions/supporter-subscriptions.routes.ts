@@ -15,10 +15,32 @@ import {
   UpdatePreviewBodySchema,
 } from "./supporter-subscriptions.schemas";
 import { UPDATE_PREVIEW_EXCEPTION_ERROR_CODES } from "./supporter-subscriptions.exception-codes";
+import premiumFeedPolicy from "../../shared/premium-feed-policy.json";
+import { resolvePremiumFeedIntervalSeconds } from "../../shared/utils/premium-feed-rates";
 
 export async function supporterSubscriptionsRoutes(
   app: FastifyInstance,
 ): Promise<void> {
+  app.get("/premium-feed-policy", async (request) => {
+    const config = request.container.config;
+    const providerMinimumIntervalSeconds = config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS;
+    return {
+      data: {
+        ...premiumFeedPolicy,
+        providerMinimumIntervalSeconds,
+        freeMinimumIntervalSeconds: resolvePremiumFeedIntervalSeconds(
+          config.BACKEND_API_DEFAULT_REFRESH_RATE_MINUTES * 60,
+          providerMinimumIntervalSeconds,
+          premiumFeedPolicy.freePersonal.minimumIntervalSeconds,
+        ),
+        personalMinimumIntervalSeconds: resolvePremiumFeedIntervalSeconds(
+          premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
+          providerMinimumIntervalSeconds,
+        ),
+      },
+    };
+  });
+
   app.get("/", {
     schema: {
       querystring: GetProductsQuerySchema,

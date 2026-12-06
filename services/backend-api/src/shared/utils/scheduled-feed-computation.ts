@@ -30,6 +30,7 @@ export interface ScheduledFeedClockInput {
   id: string;
   url: string;
   schedule?: FeedSchedule | null;
+  minimumIntervalSeconds?: number;
   // Epoch ms of the last delivered scheduled firing. When it is at or past a
   // firing, that firing already happened and must not fire again.
   lastScheduledFiredAt?: number | null;
@@ -195,6 +196,7 @@ export function isScheduledTime(
  * - that effective fire time is no older than the catch-up window (a firing
  *   missed while the process was down still fires; older ones wait for the
  *   next one),
+ * - any configured minimum interval has elapsed since the prior firing,
  * - and it hasn't already fired (`lastScheduledFiredAt` is strictly earlier).
  * An unclaimed occurrence stays due on later ticks until the delivery claim
  * records it; the fetch layer's response reuse and the claim guard keep the
@@ -244,7 +246,9 @@ export function selectDueScheduledFeeds<T extends ScheduledFeedClockInput>(
 
         if (
           feed.lastScheduledFiredAt != null &&
-          feed.lastScheduledFiredAt >= scheduledAt
+          (feed.lastScheduledFiredAt >= scheduledAt ||
+            scheduledAt - feed.lastScheduledFiredAt <
+              (feed.minimumIntervalSeconds ?? 0) * 1000)
         ) {
           continue;
         }

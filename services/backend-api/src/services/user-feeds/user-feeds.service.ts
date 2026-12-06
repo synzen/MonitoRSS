@@ -12,6 +12,7 @@ import { calculateSlotOffsetMs } from "../../shared/utils/fnv1a-hash";
 import { isRedditFeedUrl } from "../../shared/utils/is-reddit-feed-url";
 import { appliesPremiumRefreshRateFloor } from "../../shared/utils/premium-refresh-rate-floor";
 import { resolveRefreshRateLimits } from "./refresh-rate-limits";
+import { resolvePremiumFeedIntervalSeconds } from "../../shared/utils/premium-feed-rates";
 import type { FeedCredentialSource } from "../../shared/utils/get-feed-request-lookup-details";
 import type { FeedRequestLookupDetails } from "../../shared/types/feed-request-lookup-details.type";
 import {
@@ -75,6 +76,8 @@ import { MessageBrokerQueue } from "@monitorss/contracts";
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
+
+const SECONDS_PER_DAY = 24 * 60 * 60;
 
 type NextRetryReason = "REFRESH_RATE" | "HOST_CACHE" | "FAILED_RETRY_BACKOFF";
 
@@ -170,12 +173,12 @@ export class UserFeedsService {
   private shouldUsePlatformProvider(
     url: string,
     platformUrls: Set<string>,
-    isSupporter: boolean,
+    hasPremiumFeedAllowance: boolean,
   ): boolean {
     return (
       platformUrls.has(url) &&
       (isRedditFeedUrl(url) ||
-        ((isSupporter || !isBillingEnabled(this.deps.config)) &&
+        ((hasPremiumFeedAllowance || !isBillingEnabled(this.deps.config)) &&
           this.isMeteredPlatformUrl(url, platformUrls)))
     );
   }
@@ -199,11 +202,10 @@ export class UserFeedsService {
     return resolved ?? url;
   }
 
-  // Hosted premium feeds require a paid plan and have per-scope allowances.
-  // Self-hosted instances with billing disabled are uncapped.
+  // Hosted premium feeds have per-scope allowances. Self-hosted instances with
+  // billing disabled are uncapped.
   private async assertPlatformFeedAllowed(input: {
     isMeteredPlatformUrl: boolean;
-    isSupporter: boolean;
     ownerDiscordUserId: string;
     workspaceId?: string;
     // The premium-feed slot count from the resolved benefits, already
@@ -221,9 +223,9 @@ export class UserFeedsService {
       return;
     }
 
-    if (!input.isSupporter) {
+    if (input.premiumFeedAllowance <= 0) {
       throw new PremiumFeedsPlanRequiredException(
-        "Premium feeds require a paid plan",
+        "Premium feeds are unavailable for this account or workspace right now",
       );
     }
 
@@ -255,20 +257,21 @@ export class UserFeedsService {
     return { used, limit: allowance };
   }
 
-  // The provider-cost floor: a metered platform feed must never fetch faster
-  // than the configured minimum, on any path that writes a refresh rate.
+  // Metered platform feeds honor both provider and plan refresh floors.
   private clampMeteredPlatformRefreshRateSeconds(
     url: string,
     isPlatformUrl: boolean,
     rateSeconds: number,
+    planPremiumFloorSeconds = 0,
   ): number {
     if (!isPlatformUrl || !appliesPremiumRefreshRateFloor(url)) {
       return rateSeconds;
     }
 
-    return Math.max(
+    return resolvePremiumFeedIntervalSeconds(
       rateSeconds,
       this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
+      planPremiumFloorSeconds,
     );
   }
 
@@ -397,13 +400,12 @@ export class UserFeedsService {
     const usePlatformProvider = this.shouldUsePlatformProvider(
       resolvedUrl,
       inputPlatformUrls,
-      feedBenefits.isSupporter,
+      feedBenefits.premiumFeedAllowance > 0,
     );
 
     if (this.isMeteredPlatformUrl(resolvedUrl, inputPlatformUrls)) {
       await this.assertPlatformFeedAllowed({
         isMeteredPlatformUrl: true,
-        isSupporter: feedBenefits.isSupporter,
         ownerDiscordUserId: discordUserId,
         workspaceId,
         premiumFeedAllowance: feedBenefits.premiumFeedAllowance,
@@ -424,7 +426,6 @@ export class UserFeedsService {
 
     await this.assertPlatformFeedAllowed({
       isMeteredPlatformUrl: this.isMeteredPlatformUrl(finalUrl, platformUrls),
-      isSupporter: feedBenefits.isSupporter,
       ownerDiscordUserId: discordUserId,
       workspaceId,
       premiumFeedAllowance: feedBenefits.premiumFeedAllowance,
@@ -439,6 +440,7 @@ export class UserFeedsService {
         finalUrl,
         isPlatformUrl,
         refreshRateSeconds,
+        feedBenefits.premiumFeedRefreshRateFloorSeconds,
       );
 
     const {
@@ -446,6 +448,12 @@ export class UserFeedsService {
       workspaceId: _sourceWorkspaceId,
       ...propertiesToCopy
     } = sourceFeedToCopyFrom || {};
+    const copiedUserRefreshRateSeconds =
+      this.isMeteredPlatformUrl(finalUrl, platformUrls) &&
+      sourceFeedToCopyFrom?.userRefreshRateSeconds != null &&
+      sourceFeedToCopyFrom.userRefreshRateSeconds < effectiveRefreshRateSeconds
+        ? undefined
+        : sourceFeedToCopyFrom?.userRefreshRateSeconds;
 
     const created = await this.createWithFeedLimit(
       {
@@ -459,6 +467,7 @@ export class UserFeedsService {
         },
         workspaceId,
         refreshRateSeconds: effectiveRefreshRateSeconds,
+        userRefreshRateSeconds: copiedUserRefreshRateSeconds,
         isMeteredPlatformFeed: this.meteredPlatformFeedValue(
           finalUrl,
           platformUrls,
@@ -559,8 +568,8 @@ export class UserFeedsService {
     const {
       maxFeeds,
       dormant,
-      isSupporter,
       premiumFeedAllowance: destinationPremiumFeedAllowance,
+      premiumFeedRefreshRateFloorSeconds: destinationPremiumFeedRefreshRateFloorSeconds,
     } = await this.deps.supportersService.resolveFeedBenefits({
       workspaceId: destinationWorkspaceId,
       user: { discordUserId: sourceFeed.user.discordUserId },
@@ -593,7 +602,6 @@ export class UserFeedsService {
       if (this.isMeteredPlatformUrl(resolvedCloneUrl, inputPlatformUrls)) {
         await this.assertPlatformFeedAllowed({
           isMeteredPlatformUrl: true,
-          isSupporter,
           ownerDiscordUserId: sourceFeed.user.discordUserId,
           workspaceId: destinationWorkspaceId,
           premiumFeedAllowance: destinationPremiumFeedAllowance,
@@ -610,7 +618,7 @@ export class UserFeedsService {
           this.shouldUsePlatformProvider(
             resolvedCloneUrl,
             inputPlatformUrls,
-            isSupporter,
+            destinationPremiumFeedAllowance > 0,
           ),
         )
       ).finalUrl;
@@ -623,7 +631,6 @@ export class UserFeedsService {
 
     await this.assertPlatformFeedAllowed({
       isMeteredPlatformUrl: this.isMeteredPlatformUrl(finalUrl, platformUrls),
-      isSupporter,
       ownerDiscordUserId: sourceFeed.user.discordUserId,
       workspaceId: destinationWorkspaceId,
       premiumFeedAllowance: destinationPremiumFeedAllowance,
@@ -642,18 +649,22 @@ export class UserFeedsService {
     } = {};
 
     if (this.isMeteredPlatformUrl(finalUrl, platformUrls)) {
+      const minimumPremiumRateSeconds = Math.max(
+        this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
+        destinationPremiumFeedRefreshRateFloorSeconds ?? 0,
+      );
       meteredRateOverrides.refreshRateSeconds =
         this.clampMeteredPlatformRefreshRateSeconds(
           finalUrl,
           isPlatformUrl,
           sourceFeed.refreshRateSeconds ??
             this.deps.supportersService.defaultRefreshRateSeconds,
+          destinationPremiumFeedRefreshRateFloorSeconds,
         );
 
       if (
         sourceFeed.userRefreshRateSeconds &&
-        sourceFeed.userRefreshRateSeconds <
-          this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS
+        sourceFeed.userRefreshRateSeconds < minimumPremiumRateSeconds
       ) {
         meteredRateOverrides.userRefreshRateSeconds = null;
       }
@@ -805,32 +816,79 @@ export class UserFeedsService {
       copyableSettings.connections = sourceFeed.connections;
     }
 
-    // A source rate below the premium floor cannot legally land on floor-bearing
-    // premium targets; those fall back to their floored base rate instead. The
-    // copy is split into two writes so non-premium and reddit targets still
-    // receive the source rate.
+    // Custom rates below a target's premium floor fall back to that feed's base
+    // rate. Other targets retain the copied custom rate.
     const sourceRate = sourceFeed.userRefreshRateSeconds ?? null;
-    const subFloorSourceRate =
+    const shouldCheckPremiumTargetFloors =
       settingsToCopy.includes(UserFeedCopyableSetting.RefreshRate) &&
-      sourceRate !== null &&
-      sourceRate <
-        this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS;
+      sourceRate !== null;
 
-    if (subFloorSourceRate) {
+    if (shouldCheckPremiumTargetFloors) {
       const targetFeeds =
         await this.deps.userFeedRepository.findFeedUrlsForCopyTarget(target);
       const platformUrls = await this.classifyPlatformUrls(
         targetFeeds.map((feed) => feed.url),
       );
-      const premiumIds = targetFeeds
-        .filter(
-          (feed) =>
-            platformUrls.has(feed.url) &&
-            appliesPremiumRefreshRateFloor(feed.url),
-        )
-        .map((feed) => feed.id);
+      const premiumTargetFeeds = targetFeeds.filter(
+        (feed) =>
+          platformUrls.has(feed.url) && appliesPremiumRefreshRateFloor(feed.url),
+      );
+      const scopeByKey = new Map<
+        string,
+        { workspaceId?: string; discordUserId: string }
+      >();
 
-      if (premiumIds.length === 0) {
+      for (const feed of premiumTargetFeeds) {
+        const discordUserId =
+          feed.discordUserId ?? sourceFeed.user.discordUserId;
+        const scopeKey = feed.workspaceId
+          ? `workspace:${feed.workspaceId}`
+          : `personal:${discordUserId}`;
+
+        if (!scopeByKey.has(scopeKey)) {
+          scopeByKey.set(scopeKey, {
+            workspaceId: feed.workspaceId,
+            discordUserId,
+          });
+        }
+      }
+
+      const benefitsByScope = new Map(
+        await Promise.all(
+          [...scopeByKey].map(async ([scopeKey, scope]) => [
+            scopeKey,
+            await this.deps.supportersService.resolveFeedBenefits({
+              workspaceId: scope.workspaceId,
+              user: { discordUserId: scope.discordUserId },
+            }),
+          ] as const),
+        ),
+      );
+      const restrictedIds: string[] = [];
+
+      for (const feed of premiumTargetFeeds) {
+        const discordUserId =
+          feed.discordUserId ?? sourceFeed.user.discordUserId;
+        const scopeKey = feed.workspaceId
+          ? `workspace:${feed.workspaceId}`
+          : `personal:${discordUserId}`;
+        const benefits = benefitsByScope.get(scopeKey);
+
+        if (!benefits) {
+          continue;
+        }
+
+        const minimumRateSeconds = Math.max(
+          this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
+          benefits.premiumFeedRefreshRateFloorSeconds ?? 0,
+        );
+
+        if (sourceRate < minimumRateSeconds) {
+          restrictedIds.push(feed.id);
+        }
+      }
+
+      if (restrictedIds.length === 0) {
         await this.deps.userFeedRepository.copySettingsToFeeds({
           target,
           settings: copyableSettings,
@@ -842,11 +900,11 @@ export class UserFeedsService {
       const premiumTarget: CopySettingsTarget = {
         ...target,
         type: "selected",
-        feedIds: premiumIds,
+        feedIds: restrictedIds,
       };
       const regularIds = targetFeeds
         .map((feed) => feed.id)
-        .filter((id) => !premiumIds.includes(id));
+        .filter((id) => !restrictedIds.includes(id));
 
       if (regularIds.length) {
         await this.deps.userFeedRepository.copySettingsToFeeds({
@@ -1013,6 +1071,7 @@ export class UserFeedsService {
     // Classified platform URLs among the ones this request touches; populated
     // on demand by the URL-change and rate sections below.
     let platformUrls: Set<string> | undefined;
+    let nextBaseRefreshRateSeconds: number | undefined;
 
     if (updates.title) {
       useUpdateObject.$set!.title = updates.title;
@@ -1038,7 +1097,6 @@ export class UserFeedsService {
       if (this.isMeteredPlatformUrl(resolvedUpdatesUrl, inputPlatformUrls)) {
         await this.assertPlatformFeedAllowed({
           isMeteredPlatformUrl: true,
-          isSupporter: urlChangeBenefits.isSupporter,
           ownerDiscordUserId: feed.user.discordUserId,
           workspaceId: feed.workspaceId,
           premiumFeedAllowance: urlChangeBenefits.premiumFeedAllowance,
@@ -1058,7 +1116,7 @@ export class UserFeedsService {
         this.shouldUsePlatformProvider(
           resolvedUpdatesUrl,
           inputPlatformUrls,
-          urlChangeBenefits.isSupporter,
+          urlChangeBenefits.premiumFeedAllowance > 0,
         ),
       );
 
@@ -1068,7 +1126,6 @@ export class UserFeedsService {
 
       await this.assertPlatformFeedAllowed({
         isMeteredPlatformUrl: this.isMeteredPlatformUrl(finalUrl, platformUrls),
-        isSupporter: urlChangeBenefits.isSupporter,
         ownerDiscordUserId: feed.user.discordUserId,
         workspaceId: feed.workspaceId,
         premiumFeedAllowance: urlChangeBenefits.premiumFeedAllowance,
@@ -1103,27 +1160,36 @@ export class UserFeedsService {
       }
       premiumRateUrl = finalUrl;
 
-      // Recalculate slot offset when URL changes to maintain even distribution.
-      // A non-metered feed becoming metered is clamped up to the floor here —
-      // the stored base rate included, since the scheduler keys on it.
+      // Recalculate the plan base rate and slot offset for the URL's platform
+      // policy so an old platform floor does not follow a feed to a new URL.
+      nextBaseRefreshRateSeconds = this.clampMeteredPlatformRefreshRateSeconds(
+        finalUrl,
+        platformUrls.has(finalUrl),
+        urlChangeBenefits.refreshRateSeconds,
+        urlChangeBenefits.premiumFeedRefreshRateFloorSeconds,
+      );
       const effectiveRefreshRate = this.clampMeteredPlatformRefreshRateSeconds(
         finalUrl,
         platformUrls.has(finalUrl),
         feed.userRefreshRateSeconds ??
-          feed.refreshRateSeconds ??
-          this.deps.supportersService.defaultRefreshRateSeconds,
+          urlChangeBenefits.refreshRateSeconds,
+        urlChangeBenefits.premiumFeedRefreshRateFloorSeconds,
       );
       useUpdateObject.$set!.slotOffsetMs = calculateSlotOffsetMs(
         finalUrl,
         effectiveRefreshRate,
       );
 
+      if (feed.refreshRateSeconds !== nextBaseRefreshRateSeconds) {
+        useUpdateObject.$set!.refreshRateSeconds = nextBaseRefreshRateSeconds;
+      }
+
       if (
-        platformUrls.has(finalUrl) &&
-        !platformUrls.has(feed.url) &&
-        (feed.refreshRateSeconds ?? 0) < effectiveRefreshRate
+        isMeteredPlatformFeed &&
+        feed.userRefreshRateSeconds != null &&
+        feed.userRefreshRateSeconds < nextBaseRefreshRateSeconds
       ) {
-        useUpdateObject.$set!.refreshRateSeconds = effectiveRefreshRate;
+        useUpdateObject.$unset!.userRefreshRateSeconds = "";
       }
     }
 
@@ -1204,36 +1270,53 @@ export class UserFeedsService {
 
       const { refreshRateSeconds: fastestPossibleRate } = feedBenefits;
 
-      // The metered platform floor applies to the effective rate, so a
-      // null/unset (base-rate) request only fails when the stored base rate
-      // itself is below the floor — which the create path prevents.
+      // A reset uses the base rate for the URL this request leaves in place.
       platformUrls ??= await this.classifyPlatformUrls([premiumRateUrl]);
       const premiumFloorSeconds =
         platformUrls.has(premiumRateUrl) &&
         appliesPremiumRefreshRateFloor(premiumRateUrl)
           ? this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS
           : 0;
+      const planPremiumFloorSeconds =
+        platformUrls.has(premiumRateUrl) &&
+        appliesPremiumRefreshRateFloor(premiumRateUrl)
+          ? feedBenefits.premiumFeedRefreshRateFloorSeconds ?? 0
+          : 0;
       const refreshRateLimits = resolveRefreshRateLimits({
         planMinimumSeconds: fastestPossibleRate,
         premiumFloorSeconds,
+        planPremiumFloorSeconds,
       });
       const requestedRate =
         updates.userRefreshRateSeconds === null
-          ? (feed.refreshRateSeconds ??
+          ? (nextBaseRefreshRateSeconds ??
+            feed.refreshRateSeconds ??
             this.deps.supportersService.defaultRefreshRateSeconds)
           : updates.userRefreshRateSeconds;
-      // A null request resets to the stored base rate: the plan floor does not
-      // govern that reset, only the platform floor (as before).
+      const premiumRateFloorSeconds = Math.max(
+        premiumFloorSeconds,
+        planPremiumFloorSeconds,
+      );
       const requestedRateMinimum =
         updates.userRefreshRateSeconds === null
-          ? premiumFloorSeconds
+          ? premiumRateFloorSeconds
           : refreshRateLimits.minimumSeconds;
-
+      const isWholeDayInterval =
+        requestedRateMinimum >= SECONDS_PER_DAY &&
+        requestedRateMinimum % SECONDS_PER_DAY ===
+          0;
+      const requestedRateMinimumDescription = isWholeDayInterval
+        ? `${requestedRateMinimum / SECONDS_PER_DAY} ${
+            requestedRateMinimum === SECONDS_PER_DAY
+              ? "day"
+              : "days"
+          }`
+        : `${Math.ceil(requestedRateMinimum / 60)} minutes`;
       if (requestedRate < requestedRateMinimum) {
         throw new RefreshRateNotAllowedException(
-          requestedRateMinimum === premiumFloorSeconds &&
-            premiumFloorSeconds > 0
-            ? `Refresh rate is too low. Premium feeds must refresh at least once every ${Math.ceil(premiumFloorSeconds / 60)} minutes.`
+          requestedRateMinimum === premiumRateFloorSeconds &&
+            requestedRateMinimum > 0
+            ? `Refresh rate is too fast. Premium feeds need at least ${requestedRateMinimumDescription} between checks.`
             : `Refresh rate is too low. Must be at least ${refreshRateLimits.minimumSeconds} seconds.`,
         );
       }
@@ -1246,10 +1329,11 @@ export class UserFeedsService {
 
         // Recalculate slot offset based on the new effective rate
         const newEffectiveRate =
+          nextBaseRefreshRateSeconds ??
           feed.refreshRateSeconds ??
           this.deps.supportersService.defaultRefreshRateSeconds;
         useUpdateObject.$set!.slotOffsetMs = calculateSlotOffsetMs(
-          feed.url,
+          premiumRateUrl,
           newEffectiveRate,
         );
       } else if (
@@ -1264,7 +1348,7 @@ export class UserFeedsService {
 
         // Recalculate slot offset based on the new user refresh rate
         useUpdateObject.$set!.slotOffsetMs = calculateSlotOffsetMs(
-          feed.url,
+          premiumRateUrl,
           updates.userRefreshRateSeconds,
         );
       }
@@ -1274,6 +1358,30 @@ export class UserFeedsService {
       updates.scheduleMode === UserFeedScheduleMode.Scheduled &&
       updates.schedule
     ) {
+      if (!feedBenefits) {
+        feedBenefits =
+          await this.deps.supportersService.resolveFeedBenefits(feed);
+      }
+
+      platformUrls ??= await this.classifyPlatformUrls([premiumRateUrl]);
+      const minimumScheduledIntervalSeconds =
+        this.clampMeteredPlatformRefreshRateSeconds(
+          premiumRateUrl,
+          platformUrls.has(premiumRateUrl),
+          feedBenefits.refreshRateSeconds,
+          feedBenefits.premiumFeedRefreshRateFloorSeconds,
+        );
+
+      if (
+        minimumScheduledIntervalSeconds >=
+          SECONDS_PER_DAY &&
+        updates.schedule.times.length > 1
+      ) {
+        throw new RefreshRateNotAllowedException(
+          "This premium feed can be scheduled at most once per day.",
+        );
+      }
+
       useUpdateObject.$set!.scheduleMode = updates.scheduleMode;
       const days = updates.schedule.days?.length
         ? [...new Set(updates.schedule.days)].sort((a, b) => a - b)
@@ -1862,7 +1970,6 @@ export class UserFeedsService {
     if (this.isMeteredPlatformUrl(resolvedUrl, platformUrls)) {
       premiumFeedUsage = await this.assertPlatformFeedAllowed({
         isMeteredPlatformUrl: true,
-        isSupporter: feedBenefits.isSupporter,
         ownerDiscordUserId: discordUserId,
         workspaceId,
         premiumFeedAllowance: feedBenefits.premiumFeedAllowance,
@@ -1881,7 +1988,7 @@ export class UserFeedsService {
       this.shouldUsePlatformProvider(
         resolvedUrl,
         platformUrls,
-        feedBenefits.isSupporter,
+        feedBenefits.premiumFeedAllowance > 0,
       ),
     );
 

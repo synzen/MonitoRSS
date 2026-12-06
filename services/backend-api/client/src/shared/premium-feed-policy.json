@@ -1,0 +1,14 @@
+{
+  "freePersonal": { "slots": 1, "minimumIntervalSeconds": 86400 },
+  "personal": { "slots": 2 },
+  "paidPlanMinimumIntervalSeconds": 120,
+  "defaultProviderMinimumIntervalSeconds": 3600,
+  "workspace": [
+    { "totalFeeds": 70, "premiumSlots": 5 },
+    { "totalFeeds": 140, "premiumSlots": 10 },
+    { "totalFeeds": 300, "premiumSlots": 20 },
+    { "totalFeeds": 500, "premiumSlots": 35 },
+    { "totalFeeds": 1000, "premiumSlots": 70 },
+    { "totalFeeds": 2000, "premiumSlots": 140 }
+  ]
+}

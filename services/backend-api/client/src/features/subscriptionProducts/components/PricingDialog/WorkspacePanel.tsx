@@ -10,6 +10,7 @@ import {
   VisuallyHidden,
 } from "@chakra-ui/react";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
+import { usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
 import {
   AccordionItem,
   AccordionItemContent,
@@ -26,6 +27,7 @@ import {
   WorkspaceFeatureRow,
   FeatureRow,
   WorkspaceFeedPricing,
+  PREMIUM_FEEDS_INFO_TITLE,
 } from "@/shared/workspaceCapacity";
 
 // FeatureRow is defined once in the shared capacity module; re-export it here so
@@ -94,6 +96,7 @@ export const WorkspacePanel = ({
   onCreateWorkspace: (feedCount: number) => void;
   onGoToWorkspace: (feedCount: number) => void;
 }) => {
+  const premiumRefreshLabels = usePremiumFeedRefreshLabels();
   const [feeds, setFeeds] = useState(WORKSPACE_BASE_FEEDS);
   const { price } = useWorkspaceSliderPrice({ feeds, pricing });
 
@@ -176,7 +179,12 @@ export const WorkspacePanel = ({
           <Separator />
           <Stack as="ul" listStyleType="none" gap={2}>
             {WORKSPACE_FEATURES.map((feature) => (
-              <WorkspaceFeatureRow key={feature.label} feature={feature} />
+              <WorkspaceFeatureRow
+                key={feature.label}
+                feature={feature.info?.title === PREMIUM_FEEDS_INFO_TITLE
+                  ? { ...feature, detail: premiumRefreshLabels.paid }
+                  : feature}
+              />
             ))}
           </Stack>
           <Stack gap={2}>

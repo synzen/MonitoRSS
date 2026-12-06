@@ -25,6 +25,7 @@ import { ConvertToWorkspacePrompt } from "../ConvertToWorkspacePrompt";
 import { getPlanDisplayName, pages, ProductKey } from "@/constants";
 import { FREE_DAILY_ARTICLE_LIMIT, PAID_DAILY_ARTICLE_LIMIT } from "@/constants/dailyArticleLimits";
 import { FREE_REFRESH_LABEL, PAID_REFRESH_LABEL } from "@/constants/refreshRates";
+import { PAID_PREMIUM_REFRESH_LABEL, usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
 import { usePaddleContext } from "../../contexts/PaddleContext";
 import { useUserMe } from "@/features/discordUser";
 import { notifySuccess } from "@/utils/notifySuccess";
@@ -42,6 +43,9 @@ import {
 import { WorkspacePanel, FeatureRow } from "./WorkspacePanel";
 import {
   FeatureInfoPopover,
+  BRANDED_DELIVERY_INFO,
+  FREE_PERSONAL_PREMIUM_FEED_COUNT,
+  FREE_PREMIUM_FEEDS_INFO_BODY,
   PERSONAL_PREMIUM_FEED_COUNT,
   PREMIUM_FEEDS_INFO_BODY,
   PREMIUM_FEEDS_INFO_TITLE,
@@ -65,21 +69,22 @@ const PERSONAL_FEED_COUNT = 35;
 
 const PERSONAL_FEATURES: Array<{
   label: string;
+  detail?: string;
   included: boolean;
   info?: { title: string; body: string };
 }> = [
-  { label: `Track ${PERSONAL_FEED_COUNT} feeds`, included: true },
+  { label: `Up to ${PERSONAL_FEED_COUNT} feeds`, detail: PAID_REFRESH_LABEL, included: true },
+  {
+    label: `Includes ${PERSONAL_PREMIUM_FEED_COUNT} premium feed${PERSONAL_PREMIUM_FEED_COUNT === 1 ? "" : "s"}`,
+    detail: PAID_PREMIUM_REFRESH_LABEL,
+    included: true,
+    info: { title: PREMIUM_FEEDS_INFO_TITLE, body: PREMIUM_FEEDS_INFO_BODY },
+  },
   {
     label: `${PAID_DAILY_ARTICLE_LIMIT.toLocaleString()} articles per day, per feed`,
     included: true,
   },
-  { label: PAID_REFRESH_LABEL, included: true },
-  {
-    label: `${PERSONAL_PREMIUM_FEED_COUNT} premium feeds`,
-    included: true,
-    info: { title: PREMIUM_FEEDS_INFO_TITLE, body: PREMIUM_FEEDS_INFO_BODY },
-  },
-  { label: "Branded message delivery", included: true },
+  { label: "Branded message delivery", included: true, info: BRANDED_DELIVERY_INFO },
   { label: "Custom placeholders", included: true },
 ];
 
@@ -107,6 +112,7 @@ interface ChangeSubscriptionDetails {
 }
 
 export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
+  const premiumRefreshLabels = usePremiumFeedRefreshLabels();
   const { resetCheckoutData, initCancellationFlow } = usePaddleContext();
   const { data: userData } = useUserMe();
   // Gate the list fetch on the dialog being open: this component is mounted
@@ -434,14 +440,37 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
                                 {freeDisplayPrice}
                               </Text>
                               <Stack as="ul" listStyleType="none" gap={2}>
-                                <FeatureRow included>Track up to 3 feeds</FeatureRow>
+                                <FeatureRow included>
+                                  Up to 3 feeds
+                                  <Text as="span" display="block" fontSize="sm" color="fg.muted">
+                                    {FREE_REFRESH_LABEL}
+                                  </Text>
+                                </FeatureRow>
+                                <FeatureRow included>
+                                  <HStack as="span" gap={1} align="center">
+                                    <span>
+                                      Includes {FREE_PERSONAL_PREMIUM_FEED_COUNT} premium feed
+                                      {FREE_PERSONAL_PREMIUM_FEED_COUNT === 1 ? "" : "s"}
+                                    </span>
+                                    <FeatureInfoPopover
+                                      title={PREMIUM_FEEDS_INFO_TITLE}
+                                      body={FREE_PREMIUM_FEEDS_INFO_BODY}
+                                    />
+                                  </HStack>
+                                  <Text as="span" display="block" fontSize="sm" color="fg.muted">
+                                    {premiumRefreshLabels.free}
+                                  </Text>
+                                </FeatureRow>
                                 <FeatureRow included>
                                   {FREE_DAILY_ARTICLE_LIMIT} articles per day, per feed
                                 </FeatureRow>
-                                <FeatureRow included>{FREE_REFRESH_LABEL}</FeatureRow>
-                                <FeatureRow included={false}>Branded message delivery</FeatureRow>
+                                <FeatureRow included={false}>
+                                  <HStack as="span" gap={1} align="center">
+                                    <span>Branded message delivery</span>
+                                    <FeatureInfoPopover {...BRANDED_DELIVERY_INFO} />
+                                  </HStack>
+                                </FeatureRow>
                                 <FeatureRow included={false}>Custom placeholders</FeatureRow>
-                                <FeatureRow included={false}>Premium feeds</FeatureRow>
                               </Stack>
                               {isOnFreePlan && (
                                 <Button width="100%" variant="outline" aria-disabled>
@@ -481,6 +510,13 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
                                         />
                                       )}
                                     </HStack>
+                                    {f.detail && (
+                                      <Text as="span" display="block" fontSize="sm" color="fg.muted">
+                                        {f.info?.title === PREMIUM_FEEDS_INFO_TITLE
+                                          ? premiumRefreshLabels.paid
+                                          : f.detail}
+                                      </Text>
+                                    )}
                                   </FeatureRow>
                                 ))}
                               </Stack>

@@ -1,4 +1,5 @@
 import type { Config } from "../../config";
+import premiumFeedPolicy from "../premium-feed-policy.json";
 import {
   SubscriptionProductKey,
   UserFeedDisabledCode,
@@ -54,16 +55,13 @@ export const WORKSPACE_TIER_FEED_LIMITS = {
 // the Tier 2 pin (base rung even when older subscriptions carry add-ons) is
 // applied where the subscription is known — see SupportersService.
 export const PREMIUM_FEED_ALLOWANCES = {
-  personal: 2,
-  workspace: [
-    { totalFeeds: 70, premiumSlots: 5 },
-    { totalFeeds: 140, premiumSlots: 10 },
-    { totalFeeds: 300, premiumSlots: 20 },
-    { totalFeeds: 500, premiumSlots: 35 },
-    { totalFeeds: 1000, premiumSlots: 70 },
-    { totalFeeds: 2000, premiumSlots: 140 },
-  ],
-} as const;
+  freePersonal: premiumFeedPolicy.freePersonal.slots,
+  personal: premiumFeedPolicy.personal.slots,
+  workspace: premiumFeedPolicy.workspace,
+};
+
+export const FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS =
+  premiumFeedPolicy.freePersonal.minimumIntervalSeconds;
 
 export function workspaceTierSupportsAdditionalFeeds(
   productKey: string,
@@ -76,7 +74,7 @@ export function resolveWorkspacePremiumAllowance(totalFeeds: number): number {
     (candidate) => totalFeeds >= candidate.totalFeeds,
   );
 
-  return rung?.premiumSlots ?? PREMIUM_FEED_ALLOWANCES.workspace[0].premiumSlots;
+  return rung?.premiumSlots ?? PREMIUM_FEED_ALLOWANCES.workspace[0]!.premiumSlots;
 }
 
 // The feed limit a set of subscription items would grant: the base tier's limit

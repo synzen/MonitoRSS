@@ -432,6 +432,8 @@ export interface ScheduledFeedForClockScheduling {
   id: string;
   url: string;
   isMeteredPlatformFeed?: boolean;
+  // Set when the stored plan/provider floor is at least one day.
+  minimumIntervalSeconds?: number;
   schedule: FeedSchedule;
   // Epoch ms of the last delivered scheduled occurrence; feeds already fired
   // for an occurrence are skipped by the emitter.
@@ -468,6 +470,8 @@ export interface RefreshRateSyncInput {
   defaultRefreshRateSeconds: number;
   // Metered platform feeds never sync below this rate.
   premiumFloorSeconds: number;
+  // Free personal premium feeds use a separate daily floor.
+  defaultPremiumFloorSeconds?: number;
 }
 
 export interface MaxDailyArticlesSyncInput {
@@ -673,7 +677,14 @@ export interface IUserFeedRepository {
   // the same filter copySettingsToFeeds applies.
   findFeedUrlsForCopyTarget(
     target: CopySettingsTarget,
-  ): Promise<Array<{ id: string; url: string }>>;
+  ): Promise<
+    Array<{
+      id: string;
+      url: string;
+      discordUserId?: string;
+      workspaceId?: string;
+    }>
+  >;
   findByIdAndOwnership(
     id: string,
     discordUserId: string,

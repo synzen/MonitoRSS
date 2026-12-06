@@ -18,7 +18,12 @@ import { getAddFeedRestorePath } from "../../utils/getAddFeedRestorePath";
 import { FeedCard } from "../FeedCard";
 import { getPremiumProfileUrl, isExpectedResolutionUrl } from "./PlatformHint";
 import { PricingDialogContext } from "@/features/subscriptionProducts";
-import { WORKSPACE_PREMIUM_FEED_COUNT_MAX } from "@/shared/workspaceCapacity";
+import { usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
+import {
+  FREE_PERSONAL_PREMIUM_FEED_COUNT,
+  PERSONAL_PREMIUM_FEED_COUNT,
+  WORKSPACE_PREMIUM_FEED_COUNT_MAX,
+} from "@/shared/workspaceCapacity";
 
 const NO_FEED_FOUND_CODES: string[] = [
   ApiErrorCode.FEED_INVALID,
@@ -26,6 +31,11 @@ const NO_FEED_FOUND_CODES: string[] = [
   ApiErrorCode.ADD_FEED_PARSE_FAILED,
   ApiErrorCode.NO_FEED_IN_HTML_PAGE,
 ];
+
+const PAID_PERSONAL_PREMIUM_LIMIT_MESSAGE =
+  `${PERSONAL_PREMIUM_FEED_COUNT === 2 ? "Both personal premium feed slots are" : `All ${PERSONAL_PREMIUM_FEED_COUNT} personal premium feed slots are`} in use. Get more premium feed slots with a workspace plan, or remove a premium feed to add this one.`;
+const PERSONAL_PREMIUM_LIMIT_FALLBACK_MESSAGE =
+  "Your personal account has reached its premium feed limit. Remove a premium feed or view plans for more slots.";
 
 interface UrlValidationResultProps {
   url: string;
@@ -64,6 +74,7 @@ export const UrlValidationResult = ({
   autoAddUrl,
   isRestoredSearch,
 }: UrlValidationResultProps) => {
+  const premiumRefreshLabels = usePremiumFeedRefreshLabels();
   const { mutateAsync: createFeed } = useCreateUserFeed();
   const { mutateAsync: deleteFeed } = useDeleteUserFeed();
   const [addedFeedId, setAddedFeedId] = useState<string | null>(null);
@@ -126,12 +137,12 @@ export const UrlValidationResult = ({
   const { onOpen: openPricing } = useContext(PricingDialogContext);
   const profile = getPremiumProfileUrl(url);
   const premiumError = addError ?? validationError;
-  const requiresPlan = premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
+  const premiumUnavailable = premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
   const premiumLimitReached = premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED;
   const premiumUsage = validationData?.result.premiumFeedUsage;
   const { data: counts, isPreviousData } = useUserFeeds(
     { limit: 1, offset: 0 },
-    { enabled: premiumLimitReached && !!feedScope.workspaceId },
+    { enabled: premiumLimitReached },
   );
   const feedCounts = isPreviousData ? undefined : counts;
   const workspaceName = feedScope.workspaceName ?? feedScope.workspaceSlug;
@@ -195,7 +206,7 @@ export const UrlValidationResult = ({
 
   const buttonState = getButtonState();
 
-  if (requiresPlan && profile && !feedScope.workspaceId) {
+  if (premiumUnavailable && profile && !feedScope.workspaceId) {
     return (
       <Alert.Root mt={3} status="info" variant="subtle">
         <Alert.Indicator />
@@ -203,9 +214,7 @@ export const UrlValidationResult = ({
           <Alert.Description>
             <Stack gap={3} align="start">
               <Text>
-                Get new posts from {profile.hint.platform} accounts in Discord with a paid plan.
-                Each account uses one premium feed slot. Choose Personal for 2 slots, or a workspace
-                plan for 5 or more.
+                Premium feeds are unavailable for this account right now.
               </Text>
               <PrimaryActionButton size="sm" onClick={() => openPricing()}>
                 Explore plans
@@ -223,7 +232,11 @@ export const UrlValidationResult = ({
       premiumLimit !== undefined &&
       premiumLimit < WORKSPACE_PREMIUM_FEED_COUNT_MAX;
     let limitMessage =
-      "Both personal premium feed slots are in use. Get more premium feed slots with a workspace plan, or remove a premium feed to add this one.";
+      premiumLimit === FREE_PERSONAL_PREMIUM_FEED_COUNT
+        ? `Your free plan includes ${FREE_PERSONAL_PREMIUM_FEED_COUNT} premium feed${FREE_PERSONAL_PREMIUM_FEED_COUNT === 1 ? "" : "s"}${premiumRefreshLabels.free ? `, ${premiumRefreshLabels.free.toLowerCase()}` : ""}. Remove premium feeds until a slot is free, or view plans for more slots.`
+        : premiumLimit === PERSONAL_PREMIUM_FEED_COUNT
+          ? PAID_PERSONAL_PREMIUM_LIMIT_MESSAGE
+          : PERSONAL_PREMIUM_LIMIT_FALLBACK_MESSAGE;
 
     if (workspaceName) {
       limitMessage = premiumLimit
@@ -242,8 +255,19 @@ export const UrlValidationResult = ({
               <Text>{limitMessage}</Text>
               <HStack gap={2} flexWrap="wrap">
                 {!feedScope.workspaceId && (
-                  <PrimaryActionButton size="sm" onClick={() => openPricing("workspace")}>
-                    Explore workspace plans
+                  <PrimaryActionButton
+                    size="sm"
+                    onClick={() =>
+                      openPricing(
+                        premiumLimit === PERSONAL_PREMIUM_FEED_COUNT
+                          ? "workspace"
+                          : undefined,
+                      )
+                    }
+                  >
+                    {premiumLimit === PERSONAL_PREMIUM_FEED_COUNT
+                      ? "Explore workspace plans"
+                      : "Explore plans"}
                   </PrimaryActionButton>
                 )}
                 {canUpgradeWorkspace && feedScope.workspaceSlug && (

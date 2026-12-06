@@ -13,6 +13,8 @@ import { usePricingData, useSubscriptionChangePreview } from "../../hooks";
 import { usePaddleContext } from "../../contexts/PaddleContext";
 import { useUserMe } from "../../../discordUser";
 import { useWorkspaces } from "../../../workspaces";
+import { http, HttpResponse } from "msw";
+import { testServer } from "@/mocks/testServer";
 
 vi.mock("../../hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../hooks")>()),
@@ -338,29 +340,58 @@ describe("PricingDialog two-region layout", () => {
     expect(within(forYou).getByText(/1,000 articles per day, per feed/i)).toBeInTheDocument();
   });
 
-  it("advertises premium feeds on the Personal card and excludes them on the Free card", async () => {
+  it("explains branded delivery on each pricing card", async () => {
     renderDialog();
 
     const forYou = await screen.findByRole("region", { name: /^for you$/i });
-    expect(within(forYou).getByText("2 premium feeds")).toBeInTheDocument();
-    expect(within(forYou).getByText("Premium feeds")).toBeInTheDocument();
+    const forTeam = screen.getByRole("region", { name: /for your team/i });
+    const buttons = [
+      ...within(forYou).getAllByRole("button", { name: /about branded message delivery/i }),
+      within(forTeam).getByRole("button", { name: /about branded message delivery/i }),
+    ];
+    expect(buttons).toHaveLength(3);
+    await userEvent.click(buttons[0]!);
+    const popover = document.getElementById(buttons[0]!.getAttribute("aria-controls")!);
+    await waitFor(() => expect(popover).toBeVisible());
+    expect(within(popover!).getByText("Send feed messages to Discord using your own name and avatar.")).toBeVisible();
+  });
 
-    // The count carries an accessible info popover, matching the workspace
-    // feature-row pattern for explanations. Closed popovers keep their bodies
-    // in the DOM, so assert on the sentence unique to this popover's copy.
-    const infoButton = within(forYou).getByRole("button", { name: /about premium feeds/i });
-    fireEvent.click(infoButton);
+  it("advertises daily premium-feed access on Free and hourly access on Personal", async () => {
+    renderDialog();
 
-    expect(
-      await screen.findByText(/counts as one of your feed slots/i),
-    ).toBeInTheDocument();
+    const forYou = await screen.findByRole("region", { name: /^for you$/i });
+    expect(within(forYou).getByText("Includes 2 premium feeds")).toBeInTheDocument();
+    expect(within(forYou).getByText("Includes 1 premium feed")).toBeInTheDocument();
+    expect(await within(forYou).findByText("Checked daily")).toBeInTheDocument();
+    expect(await within(forYou).findByText("Checked about hourly")).toBeInTheDocument();
+
+    // Both personal tiers expose their premium-feed details through a popover.
+    const infoButtons = within(forYou).getAllByRole("button", { name: /about premium feeds/i });
+    fireEvent.click(infoButtons[1]!);
+
+    const popoverId = infoButtons[1]!.getAttribute("aria-controls");
+    const popover = document.getElementById(popoverId!);
+    await waitFor(() => expect(popover).toBeVisible());
+    expect(within(popover!).getByText(/track twitter\/x, instagram, and tiktok/i)).toBeVisible();
+  });
+
+  it("uses the configured provider floor in the pricing cards", async () => {
+    testServer.use(http.get("/api/v1/subscription-products/premium-feed-policy", () =>
+      HttpResponse.json({ data: { freeMinimumIntervalSeconds: 172800, personalMinimumIntervalSeconds: 172800 } }),
+    ));
+    renderDialog();
+
+    const forYou = await screen.findByRole("region", { name: /^for you$/i });
+    const forTeam = await screen.findByRole("region", { name: /for your team/i });
+    expect(await within(forYou).findAllByText("Checked every 2 days")).toHaveLength(2);
+    expect(await within(forTeam).findByText("Checked every 2 days")).toBeVisible();
   });
 
   it("advertises the workspace premium feed range with a keyboard-accessible info popover", async () => {
     renderDialog();
 
     const forTeam = await screen.findByRole("region", { name: /for your team/i });
-    expect(within(forTeam).getByText("From 5 to 140 premium feeds")).toBeInTheDocument();
+    expect(within(forTeam).getByText("Includes 5 premium feeds")).toBeInTheDocument();
 
     const infoButton = within(forTeam).getByRole("button", { name: /about premium feeds/i });
     fireEvent.click(infoButton);

@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ChakraProvider } from "@chakra-ui/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
 import { system } from "@/utils/theme";
 import { WorkspacePanel } from "./WorkspacePanel";
@@ -16,8 +17,9 @@ const PRICING = {
   tier3BaseUnitAmount: 2000,
 };
 
-const renderPanel = (props: Partial<React.ComponentProps<typeof WorkspacePanel>> = {}) =>
-  render(
+const renderPanel = (props: Partial<React.ComponentProps<typeof WorkspacePanel>> = {}) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
     <ChakraProvider value={system}>
       <WorkspacePanel
         interval="month"
@@ -29,7 +31,9 @@ const renderPanel = (props: Partial<React.ComponentProps<typeof WorkspacePanel>>
         {...props}
       />
     </ChakraProvider>,
+    { wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> },
   );
+};
 
 const getAnnouncer = (container: HTMLElement) => {
   const node = container.querySelector('[aria-live="polite"]');
@@ -168,12 +172,12 @@ describe("WorkspacePanel price announcer", () => {
   it("advertises the premium feed range with a keyboard-accessible info popover", async () => {
     renderPanel();
 
-    expect(screen.getByText("From 5 to 140 premium feeds")).toBeInTheDocument();
+    expect(screen.getByText("Includes 5 premium feeds")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: /about premium feeds/i }));
 
     expect(
-      await screen.findByText(/track twitter\/x and instagram profiles/i),
+      await screen.findByText(/track twitter\/x, instagram, and tiktok profiles/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/capacity includes more premium feeds/)).toBeInTheDocument();
   });

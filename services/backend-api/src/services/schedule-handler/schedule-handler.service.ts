@@ -29,6 +29,10 @@ import {
 } from "../../shared/utils/get-feed-request-lookup-details";
 import { UserExternalCredentialType } from "../../repositories/shared/enums";
 import logger from "../../infra/logger";
+import {
+  FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
+  isBillingEnabled,
+} from "../../shared/utils/billing";
 
 export interface ScheduleHandlerServiceDeps {
   config: Config;
@@ -541,6 +545,9 @@ export class ScheduleHandlerService {
       defaultRefreshRateSeconds: this.defaultRefreshRateSeconds,
       premiumFloorSeconds:
         this.deps.config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS,
+      defaultPremiumFloorSeconds: isBillingEnabled(this.deps.config)
+        ? FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+        : 0,
     };
   }
 

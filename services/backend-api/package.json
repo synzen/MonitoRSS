@@ -27,7 +27,9 @@
     "zod": "^4.6.5"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/sync-premium-feed-policy.cjs --check && tsc",
+    "premium-policy:sync": "node scripts/sync-premium-feed-policy.cjs",
+    "premium-policy:check": "node scripts/sync-premium-feed-policy.cjs --check",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "start": "node ./dist/main.js",
     "start:schedule-emitter": "node ./dist/scripts/schedule-emitter.js",

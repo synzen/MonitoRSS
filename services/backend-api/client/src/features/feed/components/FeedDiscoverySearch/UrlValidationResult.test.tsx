@@ -125,7 +125,7 @@ describe("UrlValidationResult", () => {
       workspaceName: "Newsroom",
     };
 
-    it("opens pricing when an X profile requires a paid plan", async () => {
+    it("opens pricing when premium feeds are unavailable", async () => {
       const { user } = renderComponent({
         url,
         validationStatus: "error",
@@ -135,7 +135,7 @@ describe("UrlValidationResult", () => {
       });
 
       expect(screen.getByText(
-        "Get new posts from X accounts in Discord with a paid plan. Each account uses one premium feed slot. Choose Personal for 2 slots, or a workspace plan for 5 or more.",
+        "Premium feeds are unavailable for this account right now.",
       )).toBeVisible();
       await user.click(screen.getByRole("button", { name: "Explore plans" }));
       expect(mockOpenPricing).toHaveBeenCalledOnce();
@@ -161,10 +161,20 @@ describe("UrlValidationResult", () => {
     });
 
     it.each([
-      [{}, "/feeds", "Both personal premium feed slots are in use. Get more premium feed slots with a workspace plan, or remove a premium feed to add this one."],
-      [workspace, "/workspaces/newsroom/feeds", "All 5 premium feed slots in Newsroom are in use. Upgrade your workspace to add more premium feeds, or remove a premium feed to add this one."],
-    ] as const)("links to the feed list when the current scope is full", async (scope, href, copy) => {
-      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 5 } });
+      [
+        {},
+        "/feeds",
+        "Your free plan includes 1 premium feed, checked daily. Remove premium feeds until a slot is free, or view plans for more slots.",
+        1,
+      ],
+      [
+        workspace,
+        "/workspaces/newsroom/feeds",
+        "All 5 premium feed slots in Newsroom are in use. Upgrade your workspace to add more premium feeds, or remove a premium feed to add this one.",
+        5,
+      ],
+    ] as const)("links to the feed list when the current scope is full", async (scope, href, copy, limit) => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: limit } });
       const onManageFeeds = vi.fn();
       const { user } = renderComponent({
         url,
@@ -175,7 +185,7 @@ describe("UrlValidationResult", () => {
         onManageFeeds,
       }, scope);
 
-      expect(screen.getByText(copy)).toBeVisible();
+      expect(await screen.findByText(copy)).toBeVisible();
       const link = screen.getByRole("link", { name: "Manage feeds" });
       expect(link).toHaveAttribute("href", href);
       await user.click(link);
@@ -184,6 +194,7 @@ describe("UrlValidationResult", () => {
     });
 
     it("opens workspace pricing when personal premium slots are full", async () => {
+      mockUseUserFeeds.mockReturnValue({ data: { premiumFeedLimit: 2 } });
       const { user } = renderComponent({ url, validationStatus: "error", validationError: new ApiAdapterError("Limit reached", { errorCode: ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED }) });
       await user.click(screen.getByRole("button", { name: "Explore workspace plans" }));
       expect(mockOpenPricing).toHaveBeenCalledWith("workspace");

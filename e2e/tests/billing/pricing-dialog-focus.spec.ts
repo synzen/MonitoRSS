@@ -26,7 +26,7 @@ test.describe("Pricing dialog focus management", () => {
     await expect(pricingHeading).toBeVisible();
   });
 
-  test("shows the two-region layout with a workspace capacity picker", async ({ page }) => {
+  test("shows the two-region layout with a workspace capacity picker", async ({ page }, testInfo) => {
     // The workspace CTA + reassurance render only when workspaces are enabled
     // for the user; enable the feature so the full region is asserted.
     await page.goto("/feeds");
@@ -53,11 +53,34 @@ test.describe("Pricing dialog focus management", () => {
     const forYou = dialog.getByRole("region", { name: /^for you$/i });
     await expect(forYou.getByRole("heading", { name: /^Free$/ })).toBeVisible();
     await expect(forYou.getByRole("heading", { name: /^Personal$/ })).toBeVisible();
+    await expect(forYou.getByText("Regular feeds checked every 20 minutes")).toBeVisible();
+    await expect(forYou.getByText("Includes 1 premium feed")).toBeVisible();
+    await expect(forYou.getByText("Checked daily")).toBeVisible();
+    await expect(forYou.getByText("Regular feeds checked every 2 minutes")).toBeVisible();
+    await expect(forYou.getByText("Includes 2 premium feeds")).toBeVisible();
+    await expect(forYou.getByText("Checked about every 2 minutes")).toBeVisible();
+    const brandedInfo = forYou.getByRole("button", { name: "About branded message delivery" }).first();
+    const brandedPopoverId = await brandedInfo.getAttribute("aria-controls");
+    expect(brandedPopoverId).toBeTruthy();
+    await brandedInfo.click();
+    await expect(page.locator(`[id="${brandedPopoverId}"]`)).toBeVisible();
+    await expect(page.locator(`[id="${brandedPopoverId}"]`)).toContainText(
+      "Send feed messages to Discord using your own name and avatar.",
+    );
+    const brandedScreenshot = testInfo.outputPath("branded-delivery-info.png");
+    await page.screenshot({ path: brandedScreenshot, animations: "disabled" });
+    await testInfo.attach("branded-delivery-info", { path: brandedScreenshot, contentType: "image/png" });
+    await page.keyboard.press("Escape");
     await expect(forYou.getByText(/external properties/i)).toHaveCount(0);
     await expect(forYou.getByText(/rich content from article pages/i)).toHaveCount(0);
 
     const forTeam = dialog.getByRole("region", { name: /for your team/i });
     await expect(forTeam.getByRole("heading", { name: /^Team$/ })).toBeVisible();
+    await expect(forTeam.getByText("Includes 5 premium feeds")).toBeVisible();
+    await expect(forTeam.getByText("Checked about every 2 minutes")).toBeVisible();
+    const screenshot = testInfo.outputPath("pricing-dialog.png");
+    await page.screenshot({ path: screenshot });
+    await testInfo.attach("pricing-dialog", { path: screenshot, contentType: "image/png" });
     // Benefit-led wording, never the in-product "external properties" jargon.
     await expect(forTeam.getByText(/rich content from article pages/i)).toBeVisible();
     await expect(forTeam.getByText(/external properties/i)).toHaveCount(0);

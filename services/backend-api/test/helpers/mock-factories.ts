@@ -9,6 +9,7 @@ import type { SessionAccessToken } from "../../src/services/discord-auth/types";
 import type { IUserFeed } from "../../src/repositories/interfaces/user-feed.types";
 import {
   PREMIUM_FEED_ALLOWANCES,
+  FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
   resolveWorkspacePremiumAllowance,
 } from "../../src/shared/utils/billing";
 import { generateTestId } from "./test-id";
@@ -90,6 +91,7 @@ export interface MockSupportersOptions {
   maxDailyArticles?: number;
   refreshRateSeconds?: number;
   isSupporter?: boolean;
+  billingEnabled?: boolean;
   defaultMaxUserFeeds?: number;
   defaultRefreshRateSeconds?: number;
   defaultSupporterRefreshRateSeconds?: number;
@@ -149,7 +151,11 @@ export function createMockSupportersService(
             refreshRateSeconds: personalBenefits.refreshRateSeconds,
             premiumFeedAllowance: personalBenefits.isSupporter
               ? PREMIUM_FEED_ALLOWANCES.personal
-              : 0,
+              : options.billingEnabled ? PREMIUM_FEED_ALLOWANCES.freePersonal : 0,
+            premiumFeedRefreshRateFloorSeconds:
+              !personalBenefits.isSupporter && options.billingEnabled
+                ? FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS
+                : 0,
             allowWebhooks: personalBenefits.isSupporter,
             allowCustomPlaceholders: personalBenefits.isSupporter,
             allowExternalProperties: personalBenefits.isSupporter,

@@ -13,7 +13,6 @@ import {
   FeedLimitReachedException,
   ManualRequestTooSoonException,
   PremiumFeedsLimitReachedException,
-  PremiumFeedsPlanRequiredException,
   RedditConnectionRequiredException,
   RefreshRateNotAllowedException,
   SourceFeedNotFoundException,
@@ -27,6 +26,7 @@ import { createMockDiscordChannelConnection } from "../helpers/mock-factories";
 import { ScheduleHandlerService } from "../../src/services/schedule-handler/schedule-handler.service";
 import { UserFeedCopyableSetting } from "../../src/services/user-feeds/types";
 import { UserFeedTargetFeedSelectionType } from "../../src/services/feed-connections-discord-channels/types";
+import { FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS } from "../../src/shared/utils/billing";
 
 const TEST_MAX_USER_FEEDS = 5;
 const TEST_REFRESH_RATE_SECONDS = 600;
@@ -325,17 +325,20 @@ describe("UserFeedsService", { concurrency: true }, () => {
     });
 
     describe("plan gate", () => {
-      it("rejects a non-supporter personal add", async () => {
+      it("allows one daily premium feed on a free personal account", async () => {
         const ctx = await harness.createContext({
           billingEnabled: true,
           isSupporter: false,
           feedHandler: { url: OTHER_PLATFORM_URL, feedTitle: "X" },
         });
 
-        await assert.rejects(
-          addOtherPlatform(ctx),
-          PremiumFeedsPlanRequiredException,
+        const feed = await addOtherPlatform(ctx);
+
+        assert.strictEqual(
+          feed.refreshRateSeconds,
+          FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
         );
+        await assert.rejects(addOtherPlatform(ctx), PremiumFeedsLimitReachedException);
       });
     });
 
@@ -1453,7 +1456,7 @@ describe("UserFeedsService", { concurrency: true }, () => {
       );
     });
 
-    it("rejects a free user before platform provider routing", async () => {
+    it("uses platform provider routing for a free premium feed", async () => {
       let capturedInput: unknown = null;
       const ctx = await harness.createContext({
         billingEnabled: true,
@@ -1466,15 +1469,15 @@ describe("UserFeedsService", { concurrency: true }, () => {
         },
       });
 
-      await assert.rejects(
-        ctx.service.validateFeedUrl(
-          { discordUserId: ctx.discordUserId },
-          { url: "https://www.instagram.com/adrienbrody" },
-        ),
-        PremiumFeedsPlanRequiredException,
+      await ctx.service.validateFeedUrl(
+        { discordUserId: ctx.discordUserId },
+        { url: "https://www.instagram.com/adrienbrody" },
       );
 
-      assert.strictEqual(capturedInput, null);
+      assert.strictEqual(
+        (capturedInput as GetArticlesInput | null)?.usePlatformProvider,
+        true,
+      );
     });
 
     it("does not use platform provider routing for an ordinary URL", async () => {
