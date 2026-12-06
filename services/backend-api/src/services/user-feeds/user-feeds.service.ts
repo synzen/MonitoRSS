@@ -1,3 +1,4 @@
+import { resolvePremiumLookupBudget } from "../../features/user-feeds/premium-lookup-policy";
 import { randomUUID } from "crypto";
 import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
 import type { IUser } from "../../repositories/interfaces/user.types";
@@ -168,6 +169,16 @@ export class UserFeedsService {
     platformUrls: Set<string>,
   ): boolean {
     return platformUrls.has(url) && appliesPremiumRefreshRateFloor(url);
+  }
+
+  private async requestBudget(discordUserId: string, workspaceId: string | undefined) {
+    if (!isBillingEnabled(this.deps.config)) return { mode: "unlimited" as const };
+    const tier = workspaceId
+      ? "team"
+      : (await this.deps.supportersService.getBenefitsOfDiscordUser(discordUserId)).isSupporter
+        ? "personal"
+        : "free";
+    return resolvePremiumLookupBudget(tier, workspaceId ? `workspace:${workspaceId}` : `user:${discordUserId}`);
   }
 
   private shouldUsePlatformProvider(
@@ -417,6 +428,9 @@ export class UserFeedsService {
         resolvedUrl,
         tempLookupDetails,
         usePlatformProvider,
+        this.isMeteredPlatformUrl(resolvedUrl, inputPlatformUrls)
+          ? await this.requestBudget(discordUserId, workspaceId)
+          : undefined,
       );
 
     // Gated on the validated final URL so a redirect landing on a platform
@@ -569,7 +583,8 @@ export class UserFeedsService {
       maxFeeds,
       dormant,
       premiumFeedAllowance: destinationPremiumFeedAllowance,
-      premiumFeedRefreshRateFloorSeconds: destinationPremiumFeedRefreshRateFloorSeconds,
+      premiumFeedRefreshRateFloorSeconds:
+        destinationPremiumFeedRefreshRateFloorSeconds,
     } = await this.deps.supportersService.resolveFeedBenefits({
       workspaceId: destinationWorkspaceId,
       user: { discordUserId: sourceFeed.user.discordUserId },
@@ -620,6 +635,12 @@ export class UserFeedsService {
             inputPlatformUrls,
             destinationPremiumFeedAllowance > 0,
           ),
+          this.isMeteredPlatformUrl(resolvedCloneUrl, inputPlatformUrls)
+            ? await this.requestBudget(
+                user.discordUserId,
+                destinationWorkspaceId,
+              )
+            : undefined,
         )
       ).finalUrl;
 
@@ -685,9 +706,9 @@ export class UserFeedsService {
             ? { feedRequestLookupKey: randomUUID() }
             : {}),
           isMeteredPlatformFeed: this.meteredPlatformFeedValue(
-          finalUrl,
-          platformUrls,
-        ),
+            finalUrl,
+            platformUrls,
+          ),
           ...meteredRateOverrides,
         },
       },
@@ -831,7 +852,8 @@ export class UserFeedsService {
       );
       const premiumTargetFeeds = targetFeeds.filter(
         (feed) =>
-          platformUrls.has(feed.url) && appliesPremiumRefreshRateFloor(feed.url),
+          platformUrls.has(feed.url) &&
+          appliesPremiumRefreshRateFloor(feed.url),
       );
       const scopeByKey = new Map<
         string,
@@ -855,13 +877,16 @@ export class UserFeedsService {
 
       const benefitsByScope = new Map(
         await Promise.all(
-          [...scopeByKey].map(async ([scopeKey, scope]) => [
-            scopeKey,
-            await this.deps.supportersService.resolveFeedBenefits({
-              workspaceId: scope.workspaceId,
-              user: { discordUserId: scope.discordUserId },
-            }),
-          ] as const),
+          [...scopeByKey].map(
+            async ([scopeKey, scope]) =>
+              [
+                scopeKey,
+                await this.deps.supportersService.resolveFeedBenefits({
+                  workspaceId: scope.workspaceId,
+                  user: { discordUserId: scope.discordUserId },
+                }),
+              ] as const,
+          ),
         ),
       );
       const restrictedIds: string[] = [];
@@ -1118,6 +1143,9 @@ export class UserFeedsService {
           inputPlatformUrls,
           urlChangeBenefits.premiumFeedAllowance > 0,
         ),
+        this.isMeteredPlatformUrl(resolvedUpdatesUrl, inputPlatformUrls)
+          ? await this.requestBudget(user.discordUserId, feed.workspaceId)
+          : undefined,
       );
 
       // One batched classification covers both URLs: the new one for the gate
@@ -1171,8 +1199,7 @@ export class UserFeedsService {
       const effectiveRefreshRate = this.clampMeteredPlatformRefreshRateSeconds(
         finalUrl,
         platformUrls.has(finalUrl),
-        feed.userRefreshRateSeconds ??
-          urlChangeBenefits.refreshRateSeconds,
+        feed.userRefreshRateSeconds ?? urlChangeBenefits.refreshRateSeconds,
         urlChangeBenefits.premiumFeedRefreshRateFloorSeconds,
       );
       useUpdateObject.$set!.slotOffsetMs = calculateSlotOffsetMs(
@@ -1280,7 +1307,7 @@ export class UserFeedsService {
       const planPremiumFloorSeconds =
         platformUrls.has(premiumRateUrl) &&
         appliesPremiumRefreshRateFloor(premiumRateUrl)
-          ? feedBenefits.premiumFeedRefreshRateFloorSeconds ?? 0
+          ? (feedBenefits.premiumFeedRefreshRateFloorSeconds ?? 0)
           : 0;
       const refreshRateLimits = resolveRefreshRateLimits({
         planMinimumSeconds: fastestPossibleRate,
@@ -1303,13 +1330,10 @@ export class UserFeedsService {
           : refreshRateLimits.minimumSeconds;
       const isWholeDayInterval =
         requestedRateMinimum >= SECONDS_PER_DAY &&
-        requestedRateMinimum % SECONDS_PER_DAY ===
-          0;
+        requestedRateMinimum % SECONDS_PER_DAY === 0;
       const requestedRateMinimumDescription = isWholeDayInterval
         ? `${requestedRateMinimum / SECONDS_PER_DAY} ${
-            requestedRateMinimum === SECONDS_PER_DAY
-              ? "day"
-              : "days"
+            requestedRateMinimum === SECONDS_PER_DAY ? "day" : "days"
           }`
         : `${Math.ceil(requestedRateMinimum / 60)} minutes`;
       if (requestedRate < requestedRateMinimum) {
@@ -1373,8 +1397,7 @@ export class UserFeedsService {
         );
 
       if (
-        minimumScheduledIntervalSeconds >=
-          SECONDS_PER_DAY &&
+        minimumScheduledIntervalSeconds >= SECONDS_PER_DAY &&
         updates.schedule.times.length > 1
       ) {
         throw new RefreshRateNotAllowedException(
@@ -1499,7 +1522,10 @@ export class UserFeedsService {
     await this.deps.userFeedRepository.removeInvitesForUser(discordUserId);
   }
 
-  async manuallyRequest(feed: IUserFeed) {
+  async manuallyRequest(
+    feed: IUserFeed,
+    actorDiscordUserId = feed.user.discordUserId,
+  ) {
     const lastRequestTime = feed.lastManualRequestAt || new Date(0);
     const waitDurationSeconds = getEffectiveRefreshRateSeconds(feed, 10 * 60)!;
     const secondsSinceLastRequest = dayjs().diff(
@@ -1580,6 +1606,9 @@ export class UserFeedsService {
         getCachedResponse: false,
         usePlatformProvider:
           feed.isMeteredPlatformFeed === true || isRedditFeedUrl(feed.url),
+        requestBudget: feed.isMeteredPlatformFeed
+          ? await this.requestBudget(actorDiscordUserId, feed.workspaceId)
+          : undefined,
       },
     );
 
@@ -1678,6 +1707,12 @@ export class UserFeedsService {
           ...input,
           usePlatformProvider:
             feed.isMeteredPlatformFeed === true || isRedditFeedUrl(feed.url),
+          requestBudget: feed.isMeteredPlatformFeed
+            ? await this.requestBudget(
+                user.discordUserId,
+                feed.workspaceId,
+              )
+            : undefined,
         },
         await this.deps.feedCredentialsService.getLookupDetails({ feed, user }),
       );
@@ -1748,6 +1783,9 @@ export class UserFeedsService {
         includeHtmlInErrors,
         usePlatformProvider:
           feed.isMeteredPlatformFeed === true || isRedditFeedUrl(feed.url),
+        requestBudget: feed.isMeteredPlatformFeed
+          ? await this.requestBudget(user.discordUserId, feed.workspaceId)
+          : undefined,
         formatter: {
           ...formatter,
           options: {
@@ -1990,6 +2028,9 @@ export class UserFeedsService {
         platformUrls,
         feedBenefits.premiumFeedAllowance > 0,
       ),
+      this.isMeteredPlatformUrl(resolvedUrl, platformUrls)
+        ? await this.requestBudget(discordUserId, workspaceId)
+        : undefined,
     );
 
     return {
@@ -2416,13 +2457,14 @@ export class UserFeedsService {
     limit: number;
     user?: IUser;
   }) {
-    const [user, { maxDailyArticles }] = await Promise.all([
+    const [user, previewBenefits] = await Promise.all([
       existingUser ??
         this.deps.usersService.getOrCreateUserByDiscordId(
           feed.user.discordUserId,
         ),
       this.deps.supportersService.resolveFeedBenefits(feed),
     ]);
+    const { maxDailyArticles } = previewBenefits;
 
     const lookupDetails =
       await this.deps.feedCredentialsService.getLookupDetails({ feed, user });
@@ -2452,6 +2494,9 @@ export class UserFeedsService {
         refreshRateSeconds: getEffectiveRefreshRateSeconds(feed),
         usePlatformProvider:
           feed.isMeteredPlatformFeed === true || isRedditFeedUrl(feed.url),
+        requestBudget: feed.isMeteredPlatformFeed
+          ? await this.requestBudget(user.discordUserId, feed.workspaceId)
+          : undefined,
       },
       mediums,
       articleDayLimit: feed.maxDailyArticles ?? maxDailyArticles,
@@ -2470,6 +2515,7 @@ export class UserFeedsService {
     url: string,
     lookupDetails: FeedRequestLookupDetails | null,
     usePlatformProvider: boolean,
+    requestBudget: GetArticlesInput["requestBudget"],
   ): Promise<CheckUrlIsValidOutput> {
     const getArticlesResponse = await this.deps.feedHandlerService.getArticles(
       {
@@ -2490,6 +2536,7 @@ export class UserFeedsService {
         findRssFromHtml: true,
         executeFetchIfStale: true,
         usePlatformProvider,
+        requestBudget,
       },
       lookupDetails,
     );

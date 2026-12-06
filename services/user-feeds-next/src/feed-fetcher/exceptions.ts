@@ -1,3 +1,9 @@
+export class RequestBudgetExceededException extends Error {
+  constructor(readonly retryAfterSeconds: number) {
+    super("Request budget exhausted");
+  }
+}
+
 export class FeedRequestInternalException extends Error {
   constructor(message: string) {
     super(message);
@@ -36,7 +42,7 @@ export class FeedRequestFetchException extends Error {
 export class FeedRequestBadStatusCodeException extends Error {
   constructor(
     message: string,
-    readonly statusCode: number
+    readonly statusCode: number,
   ) {
     super(message);
     this.name = "FeedRequestBadStatusCodeException";

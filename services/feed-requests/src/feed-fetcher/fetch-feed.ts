@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { createHash } from 'node:crypto';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from './feed-fetcher';
 import type {
@@ -8,6 +9,7 @@ import type {
 } from './schemas';
 import { RequestStatus } from './types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
+import type { RequestBudget } from '../feed-fetcher/schemas';
 
 const HTTP_STATUS_NOT_MODIFIED = 304;
 
@@ -108,6 +110,7 @@ export interface FetchFeedFlow {
 export function createFetchFeedFlow({
   feedFetcher,
   partitionedRequestsStore,
+  requestBudgetLimiter,
 }: {
   feedFetcher: Pick<
     FeedFetcherService,
@@ -122,13 +125,79 @@ export function createFetchFeedFlow({
     | 'getLatestRequestAnyStatus'
     | 'getLatestRequestWithResponseBody'
   >;
+  requestBudgetLimiter?: {
+    reserve(
+      scope: Extract<RequestBudget, { mode: 'limited' }>,
+    ): Promise<{ retryAfterSeconds: number }>;
+  };
 }): FetchFeedFlow {
   const deps = { feedFetcher, partitionedRequestsStore };
+  const inFlight = new Map<string, ReturnType<typeof fetchAndFlush>>();
+
+  async function reserve(scope?: Extract<RequestBudget, { mode: 'limited' }>) {
+    if (!scope) {
+      return;
+    }
+
+    if (!requestBudgetLimiter) {
+      throw new Error('Request budget unavailable');
+    }
+
+    const { retryAfterSeconds } = await requestBudgetLimiter.reserve(scope);
+
+    if (retryAfterSeconds > 0) {
+      throw Object.assign(new Error('Request budget exhausted'), {
+        statusCode: 429,
+        status: 429,
+        expose: true,
+        retryAfterSeconds,
+      });
+    }
+  }
+
+  async function fetchBudgeted(
+    url: string,
+    scope: RequestBudget | undefined,
+    options: NonNullable<
+      Parameters<FeedFetcherService['fetchAndSaveResponse']>[1]
+    >,
+  ) {
+    if (!scope || scope.mode === 'unlimited') {
+      return fetchAndFlush(deps, url, options);
+    }
+
+    const key = createHash('sha256')
+      .update(JSON.stringify({ url, scope, options }))
+      .digest('hex');
+    const existing = inFlight.get(key);
+
+    if (existing) {
+      return existing;
+    }
+
+    const pending = (async () => {
+      return fetchAndFlush(deps, url, {
+        ...options,
+        beforePlatformFetch: () => reserve(scope),
+      });
+    })();
+    inFlight.set(key, pending);
+
+    try {
+      return await pending;
+    } finally {
+      inFlight.delete(key);
+    }
+  }
 
   async function fetchFeed(data: FetchFeedInput): Promise<FetchFeedDetails> {
     if (data.executeFetch) {
       try {
-        await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
+        await fetchBudgeted(
+          data.url,
+          data.requestBudget,
+          buildFetchAndSaveOptions(data),
+        );
       } catch (err) {
         logger.error(`Failed to fetch and save response of feed ${data.url}`, {
           stack: (err as Error).stack,
@@ -163,7 +232,11 @@ export function createFetchFeedFlow({
       isStaleSince(latestRequest.request.createdAt, stalenessThresholdSeconds);
 
     if (data.executeFetchIfStale && isStale) {
-      await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
+      await fetchBudgeted(
+        data.url,
+        data.requestBudget,
+        buildFetchAndSaveOptions(data),
+      );
       latestRequest = await feedFetcher.getLatestRequest(lookupParams);
     }
 
@@ -181,7 +254,11 @@ export function createFetchFeedFlow({
         );
 
         if (isErrorStale) {
-          await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
+          await fetchBudgeted(
+            data.url,
+            data.requestBudget,
+            buildFetchAndSaveOptions(data),
+          );
 
           // Try to get a request with body first (in case the re-fetch succeeded)
           latestRequest = await feedFetcher.getLatestRequest(lookupParams);
@@ -197,9 +274,9 @@ export function createFetchFeedFlow({
     // Only fetch fresh if there's no non-304 request
     // (meaning either all requests are 304, or there are no requests at all)
     if (!latestRequest) {
-      const savedData = await fetchAndFlush(
-        deps,
+      const savedData = await fetchBudgeted(
         data.url,
+        data.requestBudget,
         buildFetchAndSaveOptions(data),
       );
 
@@ -244,7 +321,7 @@ export function createFetchFeedFlow({
 
     // 3. If stale, fetch new
     if (isStale) {
-      await fetchAndFlush(deps, data.url, {
+      await fetchBudgeted(data.url, data.requestBudget, {
         lookupDetails: data.lookupKey ? { key: data.lookupKey } : undefined,
         headers: data.headers as Record<string, string> | undefined,
         source: undefined,

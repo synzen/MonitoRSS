@@ -1,5 +1,14 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { Box, Text, Button, Spinner, HStack, Alert, Stack, VisuallyHidden } from "@chakra-ui/react";
+import {
+  Box,
+  Text,
+  Button,
+  Spinner,
+  HStack,
+  Alert,
+  Stack,
+  VisuallyHidden,
+} from "@chakra-ui/react";
 import { Link } from "react-router-dom";
 import { Panel } from "@/components/Panel";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
@@ -32,8 +41,7 @@ const NO_FEED_FOUND_CODES: string[] = [
   ApiErrorCode.NO_FEED_IN_HTML_PAGE,
 ];
 
-const PAID_PERSONAL_PREMIUM_LIMIT_MESSAGE =
-  `${PERSONAL_PREMIUM_FEED_COUNT === 2 ? "Both personal premium feed slots are" : `All ${PERSONAL_PREMIUM_FEED_COUNT} personal premium feed slots are`} in use. Get more premium feed slots with a workspace plan, or remove a premium feed to add this one.`;
+const PAID_PERSONAL_PREMIUM_LIMIT_MESSAGE = `${PERSONAL_PREMIUM_FEED_COUNT === 2 ? "Both personal premium feed slots are" : `All ${PERSONAL_PREMIUM_FEED_COUNT} personal premium feed slots are`} in use. Get more premium feed slots with a workspace plan, or remove a premium feed to add this one.`;
 const PERSONAL_PREMIUM_LIMIT_FALLBACK_MESSAGE =
   "Your personal account has reached its premium feed limit. Remove a premium feed or view plans for more slots.";
 
@@ -128,7 +136,8 @@ export const UrlValidationResult = ({
     }
   }, [addedFeedId, isRemoving, deleteFeed, onFeedRemoved, feedUrl]);
 
-  const isLimitReachedError = addError?.errorCode === ApiErrorCode.FEED_LIMIT_REACHED;
+  const isLimitReachedError =
+    addError?.errorCode === ApiErrorCode.FEED_LIMIT_REACHED;
   const isRedditConnectionRequiredAddError =
     addError?.errorCode === ApiErrorCode.REDDIT_CONNECTION_REQUIRED;
 
@@ -137,8 +146,10 @@ export const UrlValidationResult = ({
   const { onOpen: openPricing } = useContext(PricingDialogContext);
   const profile = getPremiumProfileUrl(url);
   const premiumError = addError ?? validationError;
-  const premiumUnavailable = premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
-  const premiumLimitReached = premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED;
+  const premiumUnavailable =
+    premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
+  const premiumLimitReached =
+    premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_LIMIT_REACHED;
   const premiumUsage = validationData?.result.premiumFeedUsage;
   const { data: counts, isPreviousData } = useUserFeeds(
     { limit: 1, offset: 0 },
@@ -150,7 +161,8 @@ export const UrlValidationResult = ({
   // In workspace scope the gate clears when the WORKSPACE's connection becomes active.
   const hasRedditConnected = feedScope.workspaceId
     ? feedScope.redditConnection?.status === "ACTIVE"
-    : userMeData?.result.externalAccounts?.find((e) => e.type === "reddit")?.status === "ACTIVE";
+    : userMeData?.result.externalAccounts?.find((e) => e.type === "reddit")
+        ?.status === "ACTIVE";
 
   // Re-run the blocked action once Reddit connects. The connect button lives inside
   // FixFeedRequestsCTA, which unmounts the instant the account becomes active - so the retry can't
@@ -163,7 +175,8 @@ export const UrlValidationResult = ({
   const prevHasRedditConnectedRef = useRef(hasRedditConnected);
 
   useEffect(() => {
-    const justConnected = hasRedditConnected && !prevHasRedditConnectedRef.current;
+    const justConnected =
+      hasRedditConnected && !prevHasRedditConnectedRef.current;
     prevHasRedditConnectedRef.current = hasRedditConnected;
 
     if (!justConnected) return;
@@ -191,7 +204,14 @@ export const UrlValidationResult = ({
 
     autoAddConsumedRef.current = true;
     handleAdd(validationData.result.feedTitle);
-  }, [autoAddUrl, url, validationStatus, validationData, addedFeedId, isAdding]);
+  }, [
+    autoAddUrl,
+    url,
+    validationStatus,
+    validationData,
+    addedFeedId,
+    isAdding,
+  ]);
 
   const getButtonState = ():
     "default" | "limit" | "adding" | "added" | "limit-error" | "removing" => {
@@ -356,26 +376,37 @@ export const UrlValidationResult = ({
           state={feedCardState}
           onAdd={() => handleAdd(displayTitle)}
           onRemove={onFeedRemoved ? handleRemove : undefined}
-          feedSettingsUrl={addedFeedId ? pages.userFeed(addedFeedId) : undefined}
+          feedSettingsUrl={
+            addedFeedId ? pages.userFeed(addedFeedId) : undefined
+          }
           fullWidthAction
           redirectedFrom={redirectedFrom}
           supportingText={supportingText}
           previewEnabled
           previewOpen
         />
-        {addError && !isLimitReachedError && !isRedditConnectionRequiredAddError && (
-          <Box mt={2}>
-            <InlineErrorAlert title="Failed to add feed" description={addError.message} />
-          </Box>
-        )}
+        {addError &&
+          !isLimitReachedError &&
+          !isRedditConnectionRequiredAddError && (
+            <Box mt={2}>
+              <InlineErrorAlert
+                title="Failed to add feed"
+                description={addError.message}
+              />
+            </Box>
+          )}
         {isRedditConnectionRequiredAddError && (
           <Box mt={2}>
             <FixFeedRequestsCTA
               url={feedUrl}
               variant="required"
-              returnTo={getAddFeedRestorePath(feedUrl, feedScope.workspaceSlug, {
-                autoAdd: true,
-              })}
+              returnTo={getAddFeedRestorePath(
+                feedUrl,
+                feedScope.workspaceSlug,
+                {
+                  autoAdd: true,
+                },
+              )}
               onCorrected={() => {
                 setAddError(null);
                 handleAdd(displayTitle);
@@ -385,7 +416,10 @@ export const UrlValidationResult = ({
         )}
         {removeError && (
           <Box mt={2}>
-            <InlineErrorAlert title="Failed to remove feed" description={removeError} />
+            <InlineErrorAlert
+              title="Failed to remove feed"
+              description={removeError}
+            />
           </Box>
         )}
       </Box>
@@ -393,6 +427,18 @@ export const UrlValidationResult = ({
   }
 
   if (validationStatus === "error" && validationError) {
+    if (
+      validationError.errorCode === ApiErrorCode.PREMIUM_LOOKUP_LIMIT_REACHED
+    ) {
+      return (
+        <Box mt={3}>
+          <InlineErrorAlert
+            title="Unable to check profile"
+            description={validationError.message}
+          />
+        </Box>
+      );
+    }
     if (validationError.errorCode === ApiErrorCode.REDDIT_CONNECTION_REQUIRED) {
       return (
         <Box mt={3}>
@@ -407,7 +453,8 @@ export const UrlValidationResult = ({
     }
 
     const isNoFeedFound =
-      validationError.errorCode && NO_FEED_FOUND_CODES.includes(validationError.errorCode);
+      validationError.errorCode &&
+      NO_FEED_FOUND_CODES.includes(validationError.errorCode);
 
     if (isNoFeedFound) {
       return (
@@ -418,7 +465,8 @@ export const UrlValidationResult = ({
               <Alert.Title>Couldn&apos;t find a feed</Alert.Title>
               <Alert.Description>
                 <Text fontSize="sm" mb={2} color="fg">
-                  We couldn&apos;t detect a news feed at this URL. The site may not publish one.
+                  We couldn&apos;t detect a news feed at this URL. The site may
+                  not publish one.
                 </Text>
                 <Button
                   size="sm"
@@ -447,9 +495,12 @@ export const UrlValidationResult = ({
                 Double-check the URL for typos or missing parts
               </Box>
               <Box as="li" mb={1}>
-                Look for an RSS icon or &quot;Subscribe&quot; link on the website
+                Look for an RSS icon or &quot;Subscribe&quot; link on the
+                website
               </Box>
-              <Box as="li">Search Google for the site name + &quot;RSS feed&quot;</Box>
+              <Box as="li">
+                Search Google for the site name + &quot;RSS feed&quot;
+              </Box>
             </Box>
           </Panel>
         </Box>
@@ -458,7 +509,10 @@ export const UrlValidationResult = ({
 
     return (
       <Box mt={3}>
-        <InlineErrorAlert title="Failed to validate feed" description={validationError.message} />
+        <InlineErrorAlert
+          title="Failed to validate feed"
+          description={validationError.message}
+        />
         <FixFeedRequestsCTA url={url} onCorrected={onRetryValidation} />
       </Box>
     );

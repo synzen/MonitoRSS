@@ -1,3 +1,4 @@
+import type { RequestBudget } from "./request-budget";
 import pRetry from "p-retry";
 import {
   FeedRequestBadStatusCodeException,
@@ -8,6 +9,7 @@ import {
   FeedRequestParseException,
   FeedRequestServerStatusException,
   FeedRequestTimedOutException,
+  RequestBudgetExceededException,
 } from "./exceptions";
 import {
   type FeedRequestLookupDetails,
@@ -52,8 +54,9 @@ export async function fetchFeed(
     hashToCompare?: string;
     lookupDetails?: FeedRequestLookupDetails | null;
     usePlatformProvider?: boolean;
+    requestBudget?: RequestBudget;
     serviceHost: string;
-  }
+  },
 ): Promise<FetchFeedResult> {
   const serviceHost = options.serviceHost;
   let response: Response;
@@ -68,6 +71,7 @@ export async function fetchFeed(
       hashToCompare: options?.hashToCompare || undefined,
       lookupDetails: options?.lookupDetails,
       usePlatformProvider: options?.usePlatformProvider,
+      requestBudget: options?.requestBudget,
     };
     response = await pRetry(
       async () =>
@@ -83,11 +87,11 @@ export async function fetchFeed(
       {
         retries: options?.retries ?? 2,
         randomize: true,
-      }
+      },
     );
   } catch (err) {
     throw new FeedRequestNetworkException(
-      `Failed to execute request to feed requests API: ${getErrorDetails(err)}`
+      `Failed to execute request to feed requests API: ${getErrorDetails(err)}`,
     );
   }
 
@@ -113,8 +117,16 @@ async function handleFetchResponse({
       // Ignore JSON parse errors for error responses
     }
 
+    if (statusCode === 429) {
+      const retry = (bodyJson as { retryAfterSeconds?: unknown })
+        .retryAfterSeconds;
+      throw new RequestBudgetExceededException(
+        typeof retry === "number" ? retry : 60,
+      );
+    }
+
     throw new FeedRequestServerStatusException(
-      `Bad status code for feed requests API (${statusCode}) (${JSON.stringify(bodyJson)}).`
+      `Bad status code for feed requests API (${statusCode}) (${JSON.stringify(bodyJson)}).`,
     );
   }
 
@@ -123,7 +135,7 @@ async function handleFetchResponse({
 
   if (requestStatus === FeedResponseRequestStatus.InternalError) {
     throw new FeedRequestInternalException(
-      `Feed requests service encountered internal error while fetching feed`
+      `Feed requests service encountered internal error while fetching feed`,
     );
   }
 
@@ -133,26 +145,24 @@ async function handleFetchResponse({
 
   if (requestStatus === FeedResponseRequestStatus.FetchError) {
     throw new FeedRequestFetchException(
-      "Fetch on user feeds service failed, likely a network error"
+      "Fetch on user feeds service failed, likely a network error",
     );
   }
 
   if (requestStatus === FeedResponseRequestStatus.BadStatusCode) {
     throw new FeedRequestBadStatusCodeException(
       `Bad status code received for feed request (${response.response.statusCode})`,
-      response.response.statusCode
+      response.response.statusCode,
     );
   }
 
   if (requestStatus === FeedResponseRequestStatus.InvalidSslCertificate) {
     throw new FeedRequestInvalidSslCertificateException(
-      "Feed server has an invalid SSL certificate"
+      "Feed server has an invalid SSL certificate",
     );
   }
 
-  if (
-    requestStatus === FeedResponseRequestStatus.MatchedHash
-  ) {
+  if (requestStatus === FeedResponseRequestStatus.MatchedHash) {
     return { requestStatus };
   }
 
@@ -169,7 +179,7 @@ async function handleFetchResponse({
   }
 
   throw new Error(
-    `Unexpected feed request status in response: ${requestStatus}`
+    `Unexpected feed request status in response: ${requestStatus}`,
   );
 }
 
@@ -187,13 +197,14 @@ export async function fetchFeedForDeliveryPreview(
     stalenessThresholdSeconds?: number;
     lookupDetails?: FeedRequestLookupDetails | null;
     usePlatformProvider?: boolean;
+    requestBudget?: RequestBudget;
     // These are accepted for compatibility but not used by this endpoint
     executeFetch?: boolean;
     executeFetchIfNotInCache?: boolean;
     executeFetchIfStale?: boolean;
     retries?: number;
     hashToCompare?: string;
-  }
+  },
 ): Promise<FetchFeedResult> {
   const serviceHost = options.serviceHost;
   let response: Response;
@@ -206,6 +217,7 @@ export async function fetchFeedForDeliveryPreview(
       stalenessThresholdSeconds: options.stalenessThresholdSeconds,
       hashToCompare: options.hashToCompare,
       usePlatformProvider: options.usePlatformProvider,
+      requestBudget: options.requestBudget,
     };
 
     const endpointUrl = serviceHost.endsWith("/")
@@ -226,11 +238,11 @@ export async function fetchFeedForDeliveryPreview(
       {
         retries: 2,
         randomize: true,
-      }
+      },
     );
   } catch (err) {
     throw new FeedRequestNetworkException(
-      `Failed to execute request to feed requests API: ${getErrorDetails(err)}`
+      `Failed to execute request to feed requests API: ${getErrorDetails(err)}`,
     );
   }
 

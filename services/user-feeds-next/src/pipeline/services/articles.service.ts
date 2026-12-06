@@ -1,3 +1,4 @@
+import type { RequestBudget } from "../../feed-fetcher/request-budget";
 /**
  * Articles service for fetching and parsing RSS articles.
  * Matches user-feeds ArticlesService behavior.
@@ -30,6 +31,7 @@ export interface FetchFeedArticleOptions {
   /** Include raw HTML in NO_SELECTOR_MATCH errors for troubleshooting (preview mode only) */
   includeHtmlInErrors?: boolean;
   usePlatformProvider?: boolean;
+  requestBudget?: RequestBudget;
   requestLookupDetails?: {
     key: string;
     url?: string;
@@ -139,6 +141,7 @@ export async function findOrFetchFeedArticles(
     executeFetchIfStale: options.executeFetchIfStale,
     lookupDetails: options.requestLookupDetails,
     usePlatformProvider: options.usePlatformProvider,
+    requestBudget: options.requestBudget,
     serviceHost: options.feedRequestsServiceHost,
   });
 

@@ -205,6 +205,7 @@ export class FeedHandlerService {
   async getArticles(
     {
       url,
+      requestBudget,
       usePlatformProvider,
       limit,
       random,
@@ -222,6 +223,7 @@ export class FeedHandlerService {
   ): Promise<GetArticlesResponse["result"]> {
     const body = {
       url,
+      requestBudget,
       limit,
       random: random,
       skip,
@@ -398,6 +400,21 @@ export class FeedHandlerService {
     }
 
     const bodyText = await res.text().catch(() => null);
+
+    if (res.status === 429) {
+      let retryAfterSeconds = 60;
+      try {
+        const parsed = JSON.parse(bodyText || "{}") as {
+          retryAfterSeconds?: number;
+        };
+        if (typeof parsed.retryAfterSeconds === "number")
+          retryAfterSeconds = parsed.retryAfterSeconds;
+      } catch {}
+      throw Object.assign(new Error("Premium lookup limit reached"), {
+        statusCode: 429,
+        retryAfterSeconds,
+      });
+    }
 
     if (res.status >= 500) {
       throw new FeedFetcherStatusException(

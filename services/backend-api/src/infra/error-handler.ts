@@ -191,6 +191,16 @@ export function errorHandler(
   // throttle would surface as an Internal Error. Normalize it to a standardized
   // 429 (the plugin has already set Retry-After / RateLimit-* headers).
   if (error.statusCode === 429) {
+    const retryAfterSeconds = (
+      error as typeof error & { retryAfterSeconds?: number }
+    ).retryAfterSeconds;
+    if (retryAfterSeconds) {
+      reply.header("Retry-After", String(retryAfterSeconds));
+      return reply.status(429).send({
+        ...createErrorResponse(ApiErrorCode.PREMIUM_LOOKUP_LIMIT_REACHED),
+        retryAfterSeconds,
+      });
+    }
     return reply
       .status(429)
       .send(createErrorResponse(ApiErrorCode.TOO_MANY_REQUESTS));

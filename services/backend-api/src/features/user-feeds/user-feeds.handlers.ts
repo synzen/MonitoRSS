@@ -130,7 +130,10 @@ interface SupportersServiceForFormat {
   areSupportersEnabled(): Promise<boolean | undefined>;
   resolveFeedBenefits(
     feed: Pick<IUserFeed, "workspaceId" | "user">,
-  ): Promise<{ refreshRateSeconds: number; premiumFeedRefreshRateFloorSeconds?: number }>;
+  ): Promise<{
+    refreshRateSeconds: number;
+    premiumFeedRefreshRateFloorSeconds?: number;
+  }>;
 }
 
 export async function formatUserFeedResponse(
@@ -151,7 +154,7 @@ export async function formatUserFeedResponse(
     ? config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS
     : 0;
   const planPremiumFloorSeconds = feed.isMeteredPlatformFeed
-    ? feedBenefits.premiumFeedRefreshRateFloorSeconds ?? 0
+    ? (feedBenefits.premiumFeedRefreshRateFloorSeconds ?? 0)
     : 0;
   const premiumRateFloorSeconds = resolvePremiumFeedIntervalSeconds(
     premiumFloorSeconds,
@@ -848,7 +851,7 @@ export async function manualRequestHandler(
       requestStatusCode,
       getArticlesRequestStatus,
       hasEnabledFeed,
-    } = await userFeedsService.manuallyRequest(feed);
+    } = await userFeedsService.manuallyRequest(feed, request.discordUserId);
 
     return reply.status(200).send({
       result: {

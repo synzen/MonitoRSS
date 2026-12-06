@@ -1,3 +1,4 @@
+import type { RequestBudget } from "../feed-fetcher/request-budget";
 /**
  * Shared feed processing logic used by both the production feed event handler
  * and the diagnostic API. This ensures consistent behavior between both paths.
@@ -72,6 +73,7 @@ export interface FeedProcessingOptions {
       headers?: Record<string, string>;
     } | null;
     usePlatformProvider?: boolean;
+    requestBudget?: RequestBudget;
   };
   feedRequestsServiceHost: string;
   hashToCompare?: string;
@@ -101,7 +103,7 @@ export interface FeedProcessingDeps {
  */
 async function fetchAndParseFeedImpl(
   options: FeedProcessingOptions,
-  deps: FeedProcessingDeps = {}
+  deps: FeedProcessingDeps = {},
 ): Promise<FeedProcessingResult> {
   const doFetch = deps.fetchFeedFn ?? fetchFeed;
   const doParse = deps.parseArticlesFn ?? parseArticlesFromXml;
@@ -120,7 +122,8 @@ async function fetchAndParseFeedImpl(
         executeFetchIfNotInCache: options.executeFetchIfNotInCache,
         stalenessThresholdSeconds: options.stalenessThresholdSeconds,
         usePlatformProvider: options.feed.usePlatformProvider,
-      }
+        requestBudget: options.feed.requestBudget,
+      },
     );
   } catch (err) {
     if (err instanceof FeedRequestInternalException) {
@@ -248,7 +251,7 @@ async function fetchAndParseFeedImpl(
 export async function getHashToCompare(
   feedId: string,
   articleStore: HasPriorArticlesStore,
-  hashStore: HashStore
+  hashStore: HashStore,
 ): Promise<string | undefined> {
   const hasPriorArticles = await articleStore.hasPriorArticlesStored(feedId);
   if (!hasPriorArticles) {

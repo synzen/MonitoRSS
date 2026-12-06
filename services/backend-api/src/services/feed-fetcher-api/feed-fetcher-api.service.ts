@@ -41,6 +41,7 @@ export class FeedFetcherApiService {
           executeFetch: options?.getCachedResponse ? false : true,
           debug: options?.debug,
           usePlatformProvider: options?.usePlatformProvider,
+          requestBudget: options?.requestBudget,
           lookupDetails,
         }),
         headers: {
@@ -56,6 +57,18 @@ export class FeedFetcherApiService {
       }
 
       const responseBody = await response.json();
+
+      if (response.status === 429) {
+        const body = responseBody as { retryAfterSeconds?: unknown };
+        const retryAfterSeconds =
+          typeof body.retryAfterSeconds === "number"
+            ? body.retryAfterSeconds
+            : 60;
+        throw Object.assign(new Error("Premium lookup limit reached"), {
+          statusCode: 429,
+          retryAfterSeconds,
+        });
+      }
 
       if (!response.ok) {
         throw new Error(
