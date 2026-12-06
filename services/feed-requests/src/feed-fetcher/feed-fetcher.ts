@@ -176,6 +176,7 @@ export interface FeedFetcherService {
       headers?: Record<string, string | undefined>;
       source: RequestSource | undefined;
       usePlatformProvider?: boolean;
+      beforePlatformFetch?: () => Promise<void>;
     },
   ): Promise<{
     request: PartitionedRequestInsert;
@@ -186,6 +187,12 @@ export interface FeedFetcherService {
     options?: FetchOptions,
     log?: boolean,
   ): Promise<FetchResponse>;
+}
+
+class RequestBudgetFailure extends Error {
+  constructor(readonly originalCause: unknown) {
+    super('Request budget failed');
+  }
 }
 
 export function createFeedFetcherService({
@@ -382,6 +389,15 @@ export function createFeedFetcherService({
             matchedPlatform: matchedPlatformRoute?.identity.platform ?? null,
           },
         );
+
+        if (platformRoute && options?.beforePlatformFetch) {
+          try {
+            await options.beforePlatformFetch();
+          } catch (err) {
+            throw new RequestBudgetFailure(err);
+          }
+        }
+
         const platformFetch: PlatformFeedDocument | null = platformRoute
           ? await platformRoute.adapter.fetchFeedDocument(
               platformRoute.identity,
@@ -563,6 +579,10 @@ export function createFeedFetcherService({
           responseText: text,
         };
       } catch (err) {
+        if (err instanceof RequestBudgetFailure) {
+          throw err.originalCause;
+        }
+
         const fetchError = err as FetchError;
         const errorCode = fetchError.code || fetchError.cause?.code;
 

@@ -54,6 +54,24 @@ const optionalNumber = (field: string) =>
 const optionalBoolean = () =>
   optionalize(z.unknown().transform((val) => Boolean(val)));
 
+export const requestBudgetSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('unlimited') }),
+  z.object({
+    mode: z.literal('limited'),
+    key: z.string().min(1).max(256),
+    limits: z
+      .array(
+        z.object({
+          count: z.number().int().positive(),
+          windowSeconds: z.number().int().positive().max(86400),
+        }),
+      )
+      .min(1)
+      .max(8),
+  }),
+]);
+export type RequestBudget = z.infer<typeof requestBudgetSchema>;
+
 export const lookupDetailsSchema = optionalize(
   z.object({
     key: z
@@ -73,6 +91,7 @@ export const fetchFeedInputSchema = z.object({
   hashToCompare: optionalString('hashToCompare'),
   debug: optionalBoolean(),
   usePlatformProvider: optionalBoolean(),
+  requestBudget: requestBudgetSchema.optional(),
 });
 
 export const fetchFeedDeliveryPreviewInputSchema = z.object({
@@ -82,6 +101,7 @@ export const fetchFeedDeliveryPreviewInputSchema = z.object({
   stalenessThresholdSeconds: optionalNumber('stalenessThresholdSeconds'),
   hashToCompare: optionalString('hashToCompare'),
   usePlatformProvider: optionalBoolean(),
+  requestBudget: requestBudgetSchema.optional(),
 });
 
 // Query params arrive as strings; the pre-migration pipe coerced them with

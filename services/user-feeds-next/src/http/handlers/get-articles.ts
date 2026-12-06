@@ -16,6 +16,7 @@ import {
 } from "../schemas";
 import { findOrFetchFeedArticles } from "../../pipeline/services/articles.service";
 import type { ParsedArticlesCacheStore } from "../../stores/interfaces/parsed-articles-cache";
+import { RequestBudgetExceededException } from "../../feed-fetcher/exceptions";
 import {
   paginateArticles,
   queryForArticleProperties,
@@ -107,13 +108,13 @@ export async function handleGetArticles(
         executeFetch: input.executeFetch,
         executeFetchIfStale: input.executeFetchIfStale,
         usePlatformProvider: input.usePlatformProvider,
+        requestBudget: input.requestBudget,
         requestLookupDetails: input.requestLookupDetails
           ? {
               key: input.requestLookupDetails.key,
               url: input.requestLookupDetails.url ?? undefined,
               headers: input.requestLookupDetails.headers as
-                | Record<string, string>
-                | undefined,
+                Record<string, string> | undefined,
             }
           : null,
         feedRequestsServiceHost,
@@ -145,9 +146,7 @@ export async function handleGetArticles(
         selectProperties: input.selectProperties,
         selectPropertyTypes: input.selectPropertyTypes,
         customPlaceholders: input.formatter.customPlaceholders as
-          | CustomPlaceholder[]
-          | null
-          | undefined,
+          CustomPlaceholder[] | null | undefined,
         filters: {
           articleId: input.filters?.articleId,
           articleIdHashes: input.filters?.articleIdHashes,
@@ -271,6 +270,12 @@ export async function handleGetArticles(
         },
       });
     } catch (err) {
+      if (err instanceof RequestBudgetExceededException) {
+        return jsonResponse(
+          { message: err.message, retryAfterSeconds: err.retryAfterSeconds },
+          429,
+        );
+      }
       // Handle regex evaluation errors
       if (err instanceof CustomPlaceholderRegexEvalException) {
         return jsonResponse(

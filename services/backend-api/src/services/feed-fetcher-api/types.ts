@@ -1,4 +1,6 @@
+import type { RequestBudget } from "../../shared/types/request-budget";
 export interface FeedFetchOptions {
+  requestBudget?: RequestBudget;
   getCachedResponse?: boolean;
   debug?: boolean;
   usePlatformProvider?: boolean;

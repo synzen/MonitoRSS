@@ -63,6 +63,7 @@ export enum ApiErrorCode {
   SUBSCRIPTION_ALREADY_CANCELLED = "SUBSCRIPTION_ALREADY_CANCELLED",
   INVALID_REQUEST = "INVALID_REQUEST",
   TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS",
+  PREMIUM_LOOKUP_LIMIT_REACHED = "PREMIUM_LOOKUP_LIMIT_REACHED",
   SERVER_ID_REQUIRED = "SERVER_ID_REQUIRED",
   GUILD_ID_REQUIRED = "GUILD_ID_REQUIRED",
   INVALID_AUTH_STATE = "INVALID_AUTH_STATE",
@@ -133,7 +134,8 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
   FEED_REQUEST_UNAUTHORIZED: "Request to feed failed (401 code)",
   REDDIT_CONNECTION_REQUIRED:
     "Reddit heavily rate-limits unauthenticated requests, so Reddit feeds need a connected account to fetch reliably. Connect your Reddit account and try again.",
-  PREMIUM_FEEDS_PLAN_REQUIRED: "Premium feeds are unavailable for this account or workspace right now",
+  PREMIUM_FEEDS_PLAN_REQUIRED:
+    "Premium feeds are unavailable for this account or workspace right now",
   PREMIUM_FEEDS_LIMIT_REACHED:
     "Premium feed limit reached. Remove a premium feed or upgrade to add more.",
   FEED_CONNECTION_NOT_FOUND: "Feed connection was not found",
@@ -199,6 +201,8 @@ export const API_ERROR_MESSAGES: Record<ApiErrorCode, string> = {
     "This subscription has already been cancelled.",
   INVALID_REQUEST: "Invalid request",
   TOO_MANY_REQUESTS: "Too many requests. Please wait a moment and try again.",
+  PREMIUM_LOOKUP_LIMIT_REACHED:
+    "Premium lookup limit reached. Please try again later.",
   SERVER_ID_REQUIRED: "Server ID is required",
   GUILD_ID_REQUIRED: "Guild ID is required",
   INVALID_AUTH_STATE: "Invalid state",

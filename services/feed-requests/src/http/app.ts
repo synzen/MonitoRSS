@@ -23,6 +23,7 @@ import { RequestStatus } from '../feed-fetcher/types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
 import calculateResponseFreshnessLifetime from '../feed-fetcher/calculate-response-freshness-lifetime';
+import type { RequestBudget } from '../feed-fetcher/schemas';
 
 // Reproduces the three log records the pre-migration AllExceptionsFilter
 // emitted for every HttpException (guard 403s, not-found, validation 400s);
@@ -105,6 +106,11 @@ export interface HttpAppDeps {
   feedFetcher: FeedFetcherService;
   partitionedRequestsStore: PartitionedRequestsStore;
   hostRateLimiter: HostRateLimiterService;
+  requestBudgetLimiter?: {
+    reserve(
+      scope: Extract<RequestBudget, { mode: 'limited' }>,
+    ): Promise<{ retryAfterSeconds: number }>;
+  };
   // The same matcher the fetch path routes with, so backend-api's premium
   // gating keys on exactly what would be served through a provider.
   isPlatformUrl: (url: string) => boolean;
@@ -135,6 +141,7 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
   const fetchFeedFlow = createFetchFeedFlow({
     feedFetcher: deps.feedFetcher,
     partitionedRequestsStore: deps.partitionedRequestsStore,
+    requestBudgetLimiter: deps.requestBudgetLimiter,
   });
 
   const requireApiKey = async (
@@ -184,12 +191,20 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     const statusCode = getErrorStatusCode(err);
 
     if (statusCode !== undefined) {
+      const retryAfterSeconds = (err as { retryAfterSeconds?: number })
+        .retryAfterSeconds;
+
+      if (statusCode === 429 && retryAfterSeconds) {
+        reply.header('Retry-After', String(retryAfterSeconds));
+      }
+
       // Fastify body-parser failures (malformed JSON, oversized bodies, wrong
       // media types) keep their own status code and message, matching the
       // pre-migration BaseExceptionFilter's handling of http-shaped errors.
       return reply.code(statusCode).send({
         statusCode,
         message: error.message,
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       });
     }
 
@@ -410,7 +425,6 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
       };
     },
   );
-
 
   return app;
 }
