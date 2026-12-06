@@ -21,7 +21,7 @@ const DEFAULT_MAX_DAILY_ARTICLES = 100;
 const SUPPORTER_REFRESH_RATE = 120;
 const SUPPORTER_MAX_DAILY_ARTICLES = 500;
 
-describe("ScheduleHandlerService", { concurrency: true }, () => {
+describe("ScheduleHandlerService", { concurrency: false }, () => {
   const harness = createScheduleHandlerHarness();
 
   before(() => harness.setup());
