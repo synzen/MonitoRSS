@@ -476,6 +476,22 @@ describe('FeedFetcherService', () => {
       });
     });
 
+    it('does not call a platform adapter when budget reservation fails', async () => {
+      const routedService = createServiceWithRegistry(instagramRegistry());
+      const error = new Error('budget denied');
+      await assert.rejects(
+        routedService.fetchAndSaveResponse(instagramUrl, {
+          lookupDetails: undefined,
+          source: undefined,
+          usePlatformProvider: true,
+          beforePlatformFetch: async () => {
+            throw error;
+          },
+        }),
+        (received) => received === error,
+      );
+    });
+
     it('advertises freshness on platform responses when configured', async () => {
       interceptProvider();
 

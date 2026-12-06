@@ -12,6 +12,7 @@ import {
 } from './cache-storage/cache-storage';
 import { createObjectFileStorageService } from './object-file-storage/object-file-storage';
 import { createHostRateLimiterService } from './host-rate-limiter/host-rate-limiter';
+import { createRequestBudgetLimiter } from './cache-storage/request-budget-limiter';
 import { createFeedFetcherService } from './feed-fetcher/feed-fetcher';
 import { createPlatformProviderRouter } from './platform-providers/router';
 import type { PlatformUrlMatcher } from './platform-providers/types';
@@ -66,6 +67,7 @@ async function schedulePruneAndCreatePartitions(
 
 interface CoreInfrastructure {
   cacheStorage: ReturnType<typeof createCacheStorageService>;
+  requestBudgetLimiter: ReturnType<typeof createRequestBudgetLimiter>;
   partitionedRequestsStore: ReturnType<typeof createPartitionedRequestsStore>;
   feedFetcher: ReturnType<typeof createFeedFetcherService>;
 }
@@ -167,6 +169,7 @@ async function buildCoreInfrastructure(
 
   return {
     cacheStorage,
+    requestBudgetLimiter: createRequestBudgetLimiter(cacheClient),
     partitionedRequestsStore,
     feedFetcher,
   };
@@ -175,8 +178,12 @@ async function buildCoreInfrastructure(
 async function startApi() {
   const config = loadConfig();
   const platformUrlMatcher = buildPlatformUrlMatcher();
-  const { cacheStorage, feedFetcher, partitionedRequestsStore } =
-    await buildCoreInfrastructure(config, platformUrlMatcher);
+  const {
+    cacheStorage,
+    requestBudgetLimiter,
+    feedFetcher,
+    partitionedRequestsStore,
+  } = await buildCoreInfrastructure(config, platformUrlMatcher);
   const hostRateLimiter = createHostRateLimiterService(cacheStorage);
 
   const app = createApp({
@@ -184,6 +191,7 @@ async function startApi() {
     feedFetcher,
     partitionedRequestsStore,
     hostRateLimiter,
+    requestBudgetLimiter,
     isPlatformUrl: (url) => platformUrlMatcher(url) !== null,
     resolvePlatformUrl: buildPlatformUrlCanonicalizer(),
   });

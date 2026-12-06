@@ -2,6 +2,7 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
 import { fetchFeed, fetchFeedForDeliveryPreview } from "./feed-fetcher";
 import { FeedResponseRequestStatus } from "./types";
+import { RequestBudgetExceededException } from "./exceptions";
 
 const serviceHost = "http://feed-requests:8000";
 
@@ -88,4 +89,43 @@ describe("feed-fetcher request bodies", () => {
 
     assert.equal(body.usePlatformProvider, true);
   });
+
+  for (const preview of [false, true]) {
+    it(`forwards the lookup scope and retry time for ${preview ? "delivery previews" : "article fetches"}`, async () => {
+      const scope = {
+        mode: "limited" as const,
+        key: "user:user-id",
+        limits: [{ count: 3, windowSeconds: 60 }],
+      };
+      globalThis.fetch = (async (
+        _input: RequestInfo | URL,
+        init?: RequestInit,
+      ) => {
+        capturedBody = init?.body as string;
+        return new Response(JSON.stringify({ retryAfterSeconds: 42 }), {
+          status: 429,
+        });
+      }) as typeof fetch;
+
+      const options = {
+        serviceHost,
+        usePlatformProvider: true,
+        requestBudget: scope,
+      };
+      const request = preview
+        ? fetchFeedForDeliveryPreview("https://x.com/test", {
+            ...options,
+            stalenessThresholdSeconds: 120,
+          })
+        : fetchFeed("https://x.com/test", options);
+
+      await assert.rejects(
+        request,
+        (err: unknown) =>
+          err instanceof RequestBudgetExceededException &&
+          err.retryAfterSeconds === 42,
+      );
+      assert.deepEqual(JSON.parse(capturedBody as string).requestBudget, scope);
+    });
+  }
 });

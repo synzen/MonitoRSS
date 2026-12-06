@@ -142,7 +142,14 @@ const handleStatusCode = async (res: Response) => {
       });
     } else if (json.isStandardized) {
       // console.log("is standard", getStandardErrorCodeMessage(json.code));
-      throw new ApiAdapterError(getStandardErrorCodeMessage(json.code), {
+      const retrySeconds = (json as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+      const retryMessage =
+        json.code === "PREMIUM_LOOKUP_LIMIT_REACHED" &&
+        typeof retrySeconds === "number" &&
+        retrySeconds > 0
+          ? `Premium lookup limit reached. Try again in ${Math.ceil(retrySeconds / 60)} minute${Math.ceil(retrySeconds / 60) === 1 ? "" : "s"}.`
+          : getStandardErrorCodeMessage(json.code);
+      throw new ApiAdapterError(retryMessage, {
         statusCode: res.status,
         errorCode: json.code,
       });

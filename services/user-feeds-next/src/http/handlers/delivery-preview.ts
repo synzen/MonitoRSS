@@ -27,6 +27,7 @@ import {
   type FeedProcessingResult,
 } from "../../pipeline/shared-processing";
 import { fetchFeedForDeliveryPreview } from "../../feed-fetcher";
+import { RequestBudgetExceededException } from "../../feed-fetcher/exceptions";
 
 type FeedErrorResult = Extract<
   FeedProcessingResult,
@@ -97,6 +98,7 @@ export async function handleDeliveryPreview(
             externalProperties: input.feed.externalProperties,
             requestLookupDetails: input.feed.requestLookupDetails,
             usePlatformProvider: input.feed.usePlatformProvider,
+            requestBudget: input.feed.requestBudget,
           },
           feedRequestsServiceHost,
           stalenessThresholdSeconds: input.feed.refreshRateSeconds,
@@ -117,6 +119,7 @@ export async function handleDeliveryPreview(
               externalProperties: input.feed.externalProperties,
               requestLookupDetails: input.feed.requestLookupDetails,
               usePlatformProvider: input.feed.usePlatformProvider,
+              requestBudget: input.feed.requestBudget,
             },
             feedRequestsServiceHost,
             stalenessThresholdSeconds: input.feed.refreshRateSeconds,
@@ -231,6 +234,12 @@ export async function handleDeliveryPreview(
 
       return jsonResponse({ results, errors, total, stages: CANONICAL_STAGES });
     } catch (err) {
+      if (err instanceof RequestBudgetExceededException) {
+        return jsonResponse(
+          { message: err.message, retryAfterSeconds: err.retryAfterSeconds },
+          429,
+        );
+      }
       // Handle Zod validation errors
       if (err instanceof z.ZodError) {
         return jsonResponse(

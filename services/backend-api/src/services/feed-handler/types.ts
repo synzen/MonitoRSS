@@ -1,3 +1,4 @@
+import type { RequestBudget } from "../../shared/types/request-budget";
 import type { FeedRequestLookupDetails } from "../../shared/types/feed-request-lookup-details.type";
 
 export enum TestDeliveryStatus {
@@ -133,6 +134,7 @@ export enum GetFeedArticlesFilterReturnType {
 
 export interface GetArticlesInput {
   url: string;
+  requestBudget?: RequestBudget;
   usePlatformProvider?: boolean;
   limit: number;
   skip: number;
@@ -219,6 +221,7 @@ export interface CreatePreviewInput {
 
 export interface DeliveryPreviewFeedInput {
   id: string;
+  requestBudget?: GetArticlesInput["requestBudget"];
   url: string;
   blockingComparisons: string[];
   passingComparisons: string[];
