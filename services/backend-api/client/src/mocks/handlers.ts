@@ -1,5 +1,6 @@
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { delay, HttpResponse, http } from "msw";
+import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
 import {
   GetDiscordAuthStatusOutput,
   GetDiscordBotOutput,
@@ -109,6 +110,13 @@ function escapeRegex(input: string): string {
 }
 
 const handlers = [
+  http.get("/api/v1/subscription-products/premium-feed-policy", () =>
+    HttpResponse.json({ data: {
+      freeMinimumIntervalSeconds: Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+      personalMinimumIntervalSeconds: Math.max(premiumFeedPolicy.personal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+      workspaceMinimumIntervalSeconds: Math.max(premiumFeedPolicy.paidPlanMinimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),
+    } }),
+  ),
   http.get("/api/v1/subscription-products/update-preview", async () => {
     await delay(500);
 

@@ -1,5 +1,6 @@
 import { createHmac } from "crypto";
 import logger from "../../infra/logger";
+import premiumFeedPolicy from "../../shared/premium-feed-policy.json";
 import {
   WORKSPACE_BASE_TIER_KEYS,
   WORKSPACE_TIER_FEED_LIMITS,
@@ -27,19 +28,19 @@ const BENEFITS_BY_TIER: Partial<
     allowWebhooks: true,
     dailyArticleLimit: 1000,
     maxUserFeeds: 35,
-    refreshRateSeconds: 120,
+    refreshRateSeconds: premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
   },
   [SubscriptionProductKey.Tier2]: {
     allowWebhooks: true,
     dailyArticleLimit: 1000,
     maxUserFeeds: WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier2],
-    refreshRateSeconds: 120,
+    refreshRateSeconds: premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
   },
   [SubscriptionProductKey.Tier3]: {
     allowWebhooks: true,
     dailyArticleLimit: 1000,
     maxUserFeeds: WORKSPACE_TIER_FEED_LIMITS[SubscriptionProductKey.Tier3],
-    refreshRateSeconds: 120,
+    refreshRateSeconds: premiumFeedPolicy.paidPlanMinimumIntervalSeconds,
   },
   [LegacySubscriptionProductKey.Tier1Legacy]: {
     allowWebhooks: true,

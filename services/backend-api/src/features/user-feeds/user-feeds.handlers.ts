@@ -48,6 +48,7 @@ import {
 } from "../../shared/utils/feed-access";
 import { isAdminUser } from "../../shared/utils/admin";
 import { resolveRefreshRateLimits } from "../../services/user-feeds/refresh-rate-limits";
+import { resolvePremiumFeedIntervalSeconds } from "../../shared/utils/premium-feed-rates";
 import type { Config } from "../../config";
 import logger from "../../infra/logger";
 import type {
@@ -129,7 +130,7 @@ interface SupportersServiceForFormat {
   areSupportersEnabled(): Promise<boolean | undefined>;
   resolveFeedBenefits(
     feed: Pick<IUserFeed, "workspaceId" | "user">,
-  ): Promise<{ refreshRateSeconds: number }>;
+  ): Promise<{ refreshRateSeconds: number; premiumFeedRefreshRateFloorSeconds?: number }>;
 }
 
 export async function formatUserFeedResponse(
@@ -149,9 +150,26 @@ export async function formatUserFeedResponse(
   const premiumFloorSeconds = feed.isMeteredPlatformFeed
     ? config.BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS
     : 0;
+  const planPremiumFloorSeconds = feed.isMeteredPlatformFeed
+    ? feedBenefits.premiumFeedRefreshRateFloorSeconds ?? 0
+    : 0;
+  const premiumRateFloorSeconds = resolvePremiumFeedIntervalSeconds(
+    premiumFloorSeconds,
+    planPremiumFloorSeconds,
+  );
+  const refreshRateSeconds = Math.max(
+    feed.refreshRateSeconds || feedBenefits.refreshRateSeconds,
+    premiumRateFloorSeconds,
+  );
+  const userRefreshRateSeconds =
+    feed.userRefreshRateSeconds != null &&
+    feed.userRefreshRateSeconds >= premiumRateFloorSeconds
+      ? feed.userRefreshRateSeconds
+      : undefined;
   const refreshRateLimits = resolveRefreshRateLimits({
     planMinimumSeconds: feedBenefits.refreshRateSeconds,
     premiumFloorSeconds,
+    planPremiumFloorSeconds,
     upgrade: supportersEnabled
       ? {
           defaultRateSeconds: supportersService.defaultRefreshRateSeconds,
@@ -184,9 +202,8 @@ export async function formatUserFeedResponse(
     updatedAt: feed.updatedAt.toISOString(),
     formatOptions: feed.formatOptions,
     dateCheckOptions: feed.dateCheckOptions,
-    refreshRateSeconds:
-      feed.refreshRateSeconds || feedBenefits.refreshRateSeconds,
-    userRefreshRateSeconds: feed.userRefreshRateSeconds,
+    refreshRateSeconds,
+    userRefreshRateSeconds,
     // Absence on pre-feature documents means interval (ADR-009); responses
     // always make the mode explicit.
     scheduleMode: feed.scheduleMode ?? UserFeedScheduleMode.Interval,

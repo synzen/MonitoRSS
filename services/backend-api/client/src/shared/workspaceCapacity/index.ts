@@ -26,9 +26,12 @@ export {
 export type { WorkspaceBasketLine, WorkspaceFeedPricing } from "./useWorkspaceSliderPrice";
 export {
   WORKSPACE_FEATURES,
+  BRANDED_DELIVERY_INFO,
   FeatureRow,
   FeatureInfoPopover,
   WorkspaceFeatureRow,
+  FREE_PERSONAL_PREMIUM_FEED_COUNT,
+  FREE_PREMIUM_FEEDS_INFO_BODY,
   PERSONAL_PREMIUM_FEED_COUNT,
   WORKSPACE_PREMIUM_FEED_COUNT_MIN,
   WORKSPACE_PREMIUM_FEED_COUNT_MAX,

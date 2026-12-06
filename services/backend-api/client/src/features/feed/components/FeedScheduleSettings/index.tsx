@@ -33,6 +33,7 @@ interface Props {
   timezone: string;
   onTimezoneChange: (timezone: string) => void;
   timezoneError?: string;
+  maxTimes?: number;
   // Hosts that surface the next-fetch preview elsewhere (e.g. a dialog footer)
   // turn the inline preview box off.
   hideNextFetchPreview?: boolean;
@@ -49,12 +50,13 @@ export const FeedScheduleSettings = ({
   daysError,
   timezone,
   timezoneError,
+  maxTimes = MAX_SCHEDULE_TIMES,
   hideNextFetchPreview,
 }: Props) => {
   const timezoneGroups = useMemo(() => buildTimezoneGroups(), []);
   const offsetLabel = getTimezoneOffsetLabel(timezone);
   const nextFetchText = getNextScheduledFetchText(times, timezone, days);
-  const atCap = times.length >= MAX_SCHEDULE_TIMES;
+  const atCap = times.length >= maxTimes;
 
   const updateTime = (index: number, value: string) => {
     const next = [...times];
@@ -115,7 +117,7 @@ export const FeedScheduleSettings = ({
       </Fieldset.Root>
       <Stack gap={1.5}>
         <Text fontSize="sm" fontWeight="medium">
-          Times (up to {MAX_SCHEDULE_TIMES} per day)
+          Times (up to {maxTimes} per day)
         </Text>
         {timesListError && (
           <Text color="text.error" fontSize="sm" role="alert">

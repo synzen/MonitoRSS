@@ -14,6 +14,8 @@ import {
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { Switch } from "@/components/ui/switch";
 import { Panel } from "@/components/Panel";
+import { usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
+import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
 import {
   PRICE_IDS,
   ProductKey,
@@ -45,6 +47,7 @@ export const UpgradePrompt = ({
   onBackToEditor,
   onSaveWithoutBranding,
 }: UpgradePromptProps) => {
+  const premiumRefreshLabels = usePremiumFeedRefreshLabels();
   return (
     <Box
       role="region"
@@ -86,7 +89,9 @@ export const UpgradePrompt = ({
             <HStack as="li" key={feature.name} gap={2}>
               <Icon as={FaCheck} boxSize={3} color="text.success" />
               <Text fontSize="sm" color="fg">
-                {feature.description}
+                {feature.name === ProductFeature.PremiumFeeds
+                  ? `Includes ${premiumFeedPolicy.personal.slots} premium feed${premiumFeedPolicy.personal.slots === 1 ? "" : "s"}${premiumRefreshLabels.paid ? `, ${premiumRefreshLabels.paid.toLowerCase()}` : ""}`
+                  : feature.description}
               </Text>
             </HStack>
           ))}
