@@ -106,6 +106,7 @@ export interface HttpAppDeps {
   feedFetcher: FeedFetcherService;
   partitionedRequestsStore: PartitionedRequestsStore;
   hostRateLimiter: HostRateLimiterService;
+  discoveryHints?: unknown[];
   requestBudgetLimiter?: {
     reserve(
       scope: Extract<RequestBudget, { mode: 'limited' }>,
@@ -164,6 +165,14 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
       return reply.code(403).send(response);
     }
   };
+
+  app.get(
+    '/v1/platform/discovery-hints',
+    { preHandler: requireApiKey },
+    async () => ({
+      hints: deps.discoveryHints ?? [],
+    }),
+  );
 
   app.setNotFoundHandler((request, reply) => {
     const response = {

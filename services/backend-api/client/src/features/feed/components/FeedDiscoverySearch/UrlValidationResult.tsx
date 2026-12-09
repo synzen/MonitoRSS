@@ -25,7 +25,7 @@ import { useUserMe } from "@/features/discordUser";
 import { useFeedScope } from "../../contexts/FeedScopeContext";
 import { getAddFeedRestorePath } from "../../utils/getAddFeedRestorePath";
 import { FeedCard } from "../FeedCard";
-import { getPremiumProfileUrl, isExpectedResolutionUrl } from "./PlatformHint";
+import { isExpectedResolutionUrl } from "./PlatformHint";
 import { PricingDialogContext } from "@/features/subscriptionProducts";
 import { usePremiumFeedRefreshLabels } from "@/shared/premiumFeedPolicy";
 import {
@@ -144,7 +144,6 @@ export const UrlValidationResult = ({
   const { data: userMeData } = useUserMe();
   const feedScope = useFeedScope();
   const { onOpen: openPricing } = useContext(PricingDialogContext);
-  const profile = getPremiumProfileUrl(url);
   const premiumError = addError ?? validationError;
   const premiumUnavailable =
     premiumError?.errorCode === ApiErrorCode.PREMIUM_FEEDS_PLAN_REQUIRED;
@@ -226,7 +225,7 @@ export const UrlValidationResult = ({
 
   const buttonState = getButtonState();
 
-  if (premiumUnavailable && profile && !feedScope.workspaceId) {
+  if (premiumUnavailable && !feedScope.workspaceId) {
     return (
       <Alert.Root mt={3} status="info" variant="subtle">
         <Alert.Indicator />

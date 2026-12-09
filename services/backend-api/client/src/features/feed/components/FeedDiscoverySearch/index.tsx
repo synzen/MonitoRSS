@@ -39,6 +39,7 @@ import {
 import { getFeedCardPropsFromState } from "../../types/FeedActionState";
 import { createDiscoverySearchEvent } from "../../api/createDiscoverySearchEvent";
 import { parseSearchInputAsUrl } from "../../utils/normalizeUrlInput";
+import { useDiscoveryHints } from "../../hooks/useDiscoveryHints";
 
 /* eslint-disable react/no-unused-prop-types --
    These props are consumed via useFeedDiscoverySearchState(props); react/no-unused-prop-types
@@ -85,6 +86,7 @@ export function useFeedDiscoverySearchState({
   onManageFeeds,
 }: FeedDiscoverySearchProps) {
   const [inputValue, setInputValue] = useState("");
+  const discoveryHints = useDiscoveryHints();
   const [activeQuery, setActiveQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   // Set only by initializeWithQuery (the OAuth-restore entry point) for the restored URL:
@@ -263,6 +265,7 @@ export function useFeedDiscoverySearchState({
   );
 
   return {
+    discoveryHints,
     inputValue,
     setInputValue,
     activeQuery,
@@ -303,7 +306,7 @@ type SearchStateReturn = ReturnType<typeof useFeedDiscoverySearchState>;
 
 function getSearchAnnouncement(state: SearchStateReturn): string {
   if (!state.hasActiveSearch || state.isUrlInput) return "";
-  const profileHint = getPremiumProfileSearchHint(state.activeQuery);
+  const profileHint = getPremiumProfileSearchHint(state.activeQuery, state.discoveryHints);
   if (state.isSearching) return `Loading search results for ${state.activeQuery}`;
 
   if (state.hasCuratedError) {
@@ -357,8 +360,8 @@ export const FeedDiscoverySearchInput = ({ state }: { state: SearchStateReturn }
 
 export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn }) => {
   if (!state.hasActiveSearch) return null;
-  const profileSearchHint = !state.isUrlInput && getPremiumProfileSearchHint(state.activeQuery);
-  const profileUrl = state.isUrlInput ? getPremiumProfileUrl(state.normalizedUrl) : null;
+  const profileSearchHint = !state.isUrlInput && getPremiumProfileSearchHint(state.activeQuery, state.discoveryHints);
+  const profileUrl = state.isUrlInput ? getPremiumProfileUrl(state.normalizedUrl, state.discoveryHints) : null;
   const showPostHint = profileUrl?.isPost && state.validationStatus !== "success";
 
   if (state.isSearching) {

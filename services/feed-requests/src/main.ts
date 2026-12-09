@@ -83,12 +83,14 @@ const loadPlatformProviderModule = ():
   | {
       platformProviderRegistry: PlatformProviderRegistry;
       canonicalPlatformFeedUrl: (url: string) => string | null;
+      platformDiscoveryHints: unknown[];
     }
   | undefined => {
   try {
     const mod = createRequire(__filename)('@synzen/platform-adapters') as {
       platformProviderRegistry?: PlatformProviderRegistry;
       canonicalPlatformFeedUrl?: (url: string) => string | null;
+      platformDiscoveryHints?: unknown[];
     };
 
     if (!mod.platformProviderRegistry) {
@@ -100,6 +102,7 @@ const loadPlatformProviderModule = ():
       // Package versions without the export degrade to a null canonicalizer
       // (feed creation keeps raw URLs).
       canonicalPlatformFeedUrl: mod.canonicalPlatformFeedUrl ?? (() => null),
+      platformDiscoveryHints: mod.platformDiscoveryHints ?? [],
     };
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== 'MODULE_NOT_FOUND') {
@@ -197,6 +200,7 @@ async function startApi() {
     requestBudgetLimiter,
     isPlatformUrl: (url) => platformUrlMatcher(url) !== null,
     resolvePlatformUrl: buildPlatformUrlCanonicalizer(),
+    discoveryHints: loadPlatformProviderModule()?.platformDiscoveryHints ?? [],
   });
 
   await app.listen({

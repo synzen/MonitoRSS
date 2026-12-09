@@ -15,6 +15,15 @@ import { requireAuthHook } from "../../infra/auth";
 export async function curatedFeedsRoutes(app: FastifyInstance): Promise<void> {
   await app.register(rateLimit, { global: false });
 
+  app.get("/discovery-hints", {
+    preHandler: [requireAuthHook],
+    handler: async (request, reply) => {
+      const hints =
+        await request.container.feedFetcherApiService.getDiscoveryHints();
+      return reply.send({ result: { hints } });
+    },
+  });
+
   app.get<{ Querystring: GetCuratedFeedsQuery }>("/", {
     preHandler: [requireAuthHook],
     schema: { querystring: GetCuratedFeedsQuerySchema },

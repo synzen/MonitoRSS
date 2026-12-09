@@ -8,6 +8,13 @@ import { system } from "@/utils/theme";
 import { CuratedFeed } from "../../types";
 import { FeedDiscoverySearch } from "./index";
 
+vi.mock("../../hooks/useDiscoveryHints", () => ({
+  useDiscoveryHints: () => [{
+    name: "Example", keywords: ["sample-source"], hosts: ["example.test"],
+    description: "Paste a profile link, such as", example: "https://example.test/profile",
+  }],
+}));
+
 const mockCategories = [
   { id: "gaming", label: "Gaming", count: 3 },
   { id: "tech", label: "Tech & Security", count: 2 },
@@ -157,6 +164,14 @@ const renderSearch = (props: Partial<React.ComponentProps<typeof FeedDiscoverySe
 describe("FeedDiscoverySearch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("shows provider-supplied guidance for a matching search", async () => {
+    const { user } = renderSearch();
+    await user.type(screen.getByLabelText("Search popular feeds or paste a URL"), "sample-source{Enter}");
+    const example = screen.getByText("https://example.test/profile");
+    expect(example).toBeVisible();
+    expect(example.closest("p")).toHaveTextContent("Paste a profile link, such as");
   });
 
   describe("Search submission", () => {
