@@ -147,7 +147,12 @@ const renderModal = (props: Partial<React.ComponentProps<typeof BrowseFeedsModal
     </QueryClientProvider>,
   );
 
-  return { user, ...result };
+  return {
+    user,
+    ...result,
+    rerender: (ui: React.ReactElement) =>
+      result.rerender(<QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>),
+  };
 };
 
 describe("BrowseFeedsModal", () => {

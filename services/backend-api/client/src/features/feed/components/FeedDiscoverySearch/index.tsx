@@ -395,16 +395,14 @@ export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn
 
   return (
     <>
-      {state.totalResults > 0 && (
-        <Box mt={3}>
-          <Text fontSize="sm" color="fg.muted">
+      <Box mt={3}>
+        {profileSearchHint && <ProfileLinkHint hint={profileSearchHint} />}
+        {state.totalResults > 0 && (
+          <Text mt={profileSearchHint ? 4 : 0} fontSize="sm" color="fg.muted">
             {state.totalResults} result{state.totalResults !== 1 ? "s" : ""} for &ldquo;
             {state.activeQuery}&rdquo;
           </Text>
-        </Box>
-      )}
-      <Box mt={3}>
-        {profileSearchHint && <ProfileLinkHint hint={profileSearchHint} />}
+        )}
         {state.totalResults > 0 && (
           <Stack
             as="ul"
@@ -413,6 +411,7 @@ export const FeedDiscoverySearchResults = ({ state }: { state: SearchStateReturn
               state.visibleCount,
               state.totalResults,
             )} of ${state.totalResults}`}
+            mt={2}
             gap={2}
             listStyleType="none"
           >

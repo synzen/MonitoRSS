@@ -20,6 +20,9 @@ import premiumFeedPolicy from "@/shared/premium-feed-policy.json";
  * A test that needs a specific endpoint should add it with `testServer.use(...)`.
  */
 const handlers = [
+  http.get("/api/v1/curated-feeds/discovery-hints", () =>
+    HttpResponse.json({ result: { hints: [] } }),
+  ),
   http.get("/api/v1/subscription-products/premium-feed-policy", () =>
     HttpResponse.json({ data: {
       freeMinimumIntervalSeconds: Math.max(premiumFeedPolicy.freePersonal.minimumIntervalSeconds, premiumFeedPolicy.defaultProviderMinimumIntervalSeconds),

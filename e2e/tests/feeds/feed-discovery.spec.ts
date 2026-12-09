@@ -108,21 +108,26 @@ test.describe("Feed Discovery", () => {
       ).toBeVisible();
     });
 
-    test("guides X and Instagram post links back to profile links", async ({ page }) => {
+    test("guides a supported source search and post link to a profile link", async ({ page }) => {
+      await page.route("**/api/v1/curated-feeds/discovery-hints", (route) =>
+        route.fulfill({
+          json: { result: { hints: [{
+            name: "Example", keywords: ["example-source"], hosts: ["example.test"],
+            postPathPrefixes: ["/post/"],
+            description: "To follow an account, paste its profile link, such as",
+            example: "https://example.test/profile",
+          }] } },
+        }),
+      );
       await page.goto("/feeds");
       const search = page.getByRole("textbox", {
         name: "Search popular feeds or paste a URL",
       });
 
-      for (const [query, expected] of [
-        ["Twitter", "https://x.com/username"],
-        ["https://x.com/username/status/123", "https://x.com/username"],
-        ["Instagram", "https://www.instagram.com/username/"],
-        ["https://www.instagram.com/reel/example/", "https://www.instagram.com/username/"],
-      ]) {
+      for (const query of ["example-source", "https://example.test/post/123"]) {
         await search.fill(query);
         await page.getByRole("button", { name: "Go", exact: true }).click();
-        await expect(page.getByText(expected, { exact: true })).toBeVisible();
+        await expect(page.getByText("https://example.test/profile", { exact: true })).toBeVisible();
 
         if (query.startsWith("https://")) {
           await expect(search).toHaveValue(query);
