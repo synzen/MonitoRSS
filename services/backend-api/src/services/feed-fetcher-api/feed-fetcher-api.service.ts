@@ -7,6 +7,7 @@ import {
   ClassifyUrlsResponseSchema,
   FeedFetcherFetchFeedResponseSchema,
   ResolveUrlsResponseSchema,
+  DiscoveryHintsResponseSchema,
 } from "./schemas";
 
 // Matches the classify endpoint's per-request cap (MAX_CLASSIFY_URLS).
@@ -19,6 +20,18 @@ export class FeedFetcherApiService {
   constructor(private readonly config: Config) {
     this.host = config.BACKEND_API_FEED_REQUESTS_API_HOST;
     this.apiKey = config.BACKEND_API_FEED_REQUESTS_API_KEY;
+  }
+
+  async getDiscoveryHints() {
+    const response = await fetch(`${this.host}/v1/platform/discovery-hints`, {
+      headers: { "api-key": this.apiKey },
+    });
+    if (!response.ok)
+      throw new Error(`Discovery hints request failed (${response.status})`);
+    return this.validateResponse(
+      DiscoveryHintsResponseSchema,
+      await response.json(),
+    ).hints;
   }
 
   async fetchAndSave(

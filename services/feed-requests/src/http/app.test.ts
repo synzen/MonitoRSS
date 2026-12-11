@@ -147,6 +147,35 @@ describe('HTTP app', () => {
   });
 
   describe('routing and auth', () => {
+    it('requires authentication and returns the injected discovery metadata', async () => {
+      const missing = await app.inject({
+        method: 'GET',
+        url: '/v1/platform/discovery-hints',
+      });
+      assert.strictEqual(missing.statusCode, 403);
+      const response = await app.inject({
+        method: 'GET',
+        url: '/v1/platform/discovery-hints',
+        headers: { 'api-key': API_KEY },
+      });
+      assert.deepStrictEqual(response.json(), { hints: [] });
+      const hint = {
+        name: 'Example',
+        keywords: ['example'],
+        hosts: ['example.test'],
+        description: 'Paste a profile:',
+        example: 'https://example.test/profile',
+      };
+      const withHints = createApp({ ...mocks.deps, discoveryHints: [hint] });
+      await withHints.ready();
+      const populated = await withHints.inject({
+        method: 'GET',
+        url: '/v1/platform/discovery-hints',
+        headers: { 'api-key': API_KEY },
+      });
+      assert.deepStrictEqual(populated.json(), { hints: [hint] });
+      await withHints.close();
+    });
     it('serves the health endpoint without an api key', async () => {
       const res = await app.inject({
         method: 'GET',
@@ -479,7 +508,10 @@ describe('HTTP app', () => {
         },
       });
       assert.strictEqual(res.statusCode, 400);
-      assert.strictEqual(mocks.requestBudgetLimiter.reserve.mock.callCount(), 0);
+      assert.strictEqual(
+        mocks.requestBudgetLimiter.reserve.mock.callCount(),
+        0,
+      );
     });
 
     it('rejects an uncached over-budget fetch without contacting the provider', async () => {

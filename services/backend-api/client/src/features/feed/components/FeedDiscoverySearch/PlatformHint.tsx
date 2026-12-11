@@ -1,5 +1,6 @@
 import { Box, Text } from "@chakra-ui/react";
 import type { PropsWithChildren } from "react";
+import type { DiscoveryHint } from "../../hooks/useDiscoveryHints";
 
 interface PlatformHintEntry {
   keywords: string[];
@@ -7,45 +8,29 @@ interface PlatformHintEntry {
   example: string;
 }
 
-const X_PROFILE_HINT = {
-  platform: "X",
-  description: "To follow an account on X, paste its profile link, such as",
-  example: "https://x.com/username",
-};
-
-const INSTAGRAM_PROFILE_HINT = {
-  platform: "Instagram",
-  description: "To follow an account on Instagram, paste its profile link, such as",
-  example: "https://www.instagram.com/username/",
-};
-
-export function getPremiumProfileUrl(url: string) {
+export function getPremiumProfileUrl(url: string, hints: DiscoveryHint[]) {
   if (!URL.canParse(url)) return null;
 
   const { hostname, pathname } = new URL(url);
   const host = hostname.replace(/^(www|mobile|m)\./, "");
 
-  if (host === "x.com" || host === "twitter.com") {
-    return { hint: X_PROFILE_HINT, isPost: /\/status\//i.test(pathname) };
-  }
-
-  if (host === "instagram.com") {
-    return {
-      hint: INSTAGRAM_PROFILE_HINT,
-      isPost: /^\/(p|reel|reels|tv)\//i.test(pathname),
-    };
-  }
-
-  return null;
+  const hint = hints.find((entry) => entry.hosts.includes(host));
+  if (!hint) return null;
+  const path = pathname.toLowerCase();
+  return {
+    hint,
+    isPost:
+      !!hint.postPathPrefixes?.some((prefix) => path.startsWith(prefix)) ||
+      !!hint.postPathContains?.some((part) => path.includes(part)),
+  };
 }
 
-export function getPremiumProfileSearchHint(query: string) {
-  const platform = query.trim().toLowerCase();
-
-  if (platform === "x" || platform === "twitter") return X_PROFILE_HINT;
-  if (platform === "instagram") return INSTAGRAM_PROFILE_HINT;
-
-  return null;
+export function getPremiumProfileSearchHint(
+  query: string,
+  hints: DiscoveryHint[],
+) {
+  const term = query.trim().toLowerCase();
+  return hints.find((hint) => hint.keywords.includes(term)) ?? null;
 }
 
 const PlatformHintPanel = ({ children }: PropsWithChildren) => (
@@ -62,7 +47,7 @@ const PlatformHintPanel = ({ children }: PropsWithChildren) => (
   </Box>
 );
 
-export const ProfileLinkHint = ({ hint }: { hint: typeof X_PROFILE_HINT }) => (
+export const ProfileLinkHint = ({ hint }: { hint: DiscoveryHint }) => (
   <PlatformHintPanel>
     <Text fontSize="sm" color="fg">
       {hint.description}{" "}
@@ -110,7 +95,10 @@ export function isExpectedResolutionUrl(url: string): boolean {
 export function getPlatformHint(query: string): PlatformHintEntry | null {
   const q = query.toLowerCase().trim();
 
-  return PLATFORM_HINTS.find((hint) => hint.keywords.some((kw) => q.includes(kw))) ?? null;
+  return (
+    PLATFORM_HINTS.find((hint) => hint.keywords.some((kw) => q.includes(kw))) ??
+    null
+  );
 }
 
 export function getNoResultsAnnouncement(query: string): string {
@@ -144,15 +132,17 @@ export const PlatformHint = ({ query }: { query: string }) => {
 
   return (
     <Text color="fg.muted">
-      No results for &ldquo;{query}&rdquo;. Many websites have feeds - try pasting a URL (e.g., a
-      YouTube channel or news site) and we&apos;ll check automatically.
+      No results for &ldquo;{query}&rdquo;. Many websites have feeds - try
+      pasting a URL (e.g., a YouTube channel or news site) and we&apos;ll check
+      automatically.
     </Text>
   );
 };
 
 export const SearchOwnFeedHint = () => (
   <Text fontSize="sm" color="fg.muted">
-    Don&apos;t see what you&apos;re looking for? Many websites have feeds - try pasting a URL (e.g.,
-    a YouTube channel or news site) above and we&apos;ll check automatically.
+    Don&apos;t see what you&apos;re looking for? Many websites have feeds - try
+    pasting a URL (e.g., a YouTube channel or news site) above and we&apos;ll
+    check automatically.
   </Text>
 );

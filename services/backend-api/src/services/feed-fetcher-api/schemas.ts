@@ -1,6 +1,20 @@
 import { z } from "zod";
 import { FeedFetcherFetchStatus } from "./types";
 
+export const DiscoveryHintsResponseSchema = z.object({
+  hints: z.array(
+    z.object({
+      name: z.string(),
+      keywords: z.array(z.string()),
+      hosts: z.array(z.string()),
+      postPathPrefixes: z.array(z.string()).optional(),
+      postPathContains: z.array(z.string()).optional(),
+      description: z.string(),
+      example: z.string(),
+    }),
+  ),
+});
+
 const FetchFeedResponseSuccessSchema = z.object({
   requestStatus: z.literal(FeedFetcherFetchStatus.Success),
   response: z.object({
