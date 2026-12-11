@@ -573,6 +573,7 @@ export async function updateDiscordChannelConnectionHandler(
         feed: {
           user: feed.user,
           connections: feed.connections,
+          workspaceId: feed.workspaceId,
         },
         oldConnection: connection,
         updates: {
