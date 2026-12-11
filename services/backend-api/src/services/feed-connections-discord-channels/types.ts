@@ -116,6 +116,7 @@ export interface UpdateDiscordChannelConnectionInput {
   feed: {
     user: { discordUserId: string };
     connections: IUserFeed["connections"];
+    workspaceId?: string;
   };
   oldConnection: IDiscordChannelConnection;
   updates: {
