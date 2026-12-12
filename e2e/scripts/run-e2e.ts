@@ -629,16 +629,6 @@ async function main(): Promise<number> {
     `Playwright arguments: ${JSON.stringify(effectiveArgs)}\n`,
   );
 
-  if (!context.env.CI) {
-    // web-client is not bind-mounted and local Docker builds can reuse stale source.
-    await runProcess(
-      "docker",
-      composeArgs(context, ["build", "--no-cache", "web-client"]),
-      { env: context.env, logPath: context.runnerLog },
-    );
-    throwIfInterrupted();
-  }
-
   const upCode = await runProcess(
     "docker",
     composeArgs(context, ["up", "-d", "--build", "--wait"]),
