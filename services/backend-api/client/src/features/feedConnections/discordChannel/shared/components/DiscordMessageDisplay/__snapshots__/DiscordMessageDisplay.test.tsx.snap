@@ -247,7 +247,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for V2 messag
                         class="chakra-stack css-1x0y7ph"
                       >
                         <a
-                          class="chakra-button css-chd94z"
+                          class="chakra-button css-1rcg1b8"
                           href="https://example.com"
                           rel="noopener noreferrer"
                           target="_blank"
@@ -269,7 +269,7 @@ exports[`DiscordMessageDisplay > Snapshot Tests > matches snapshot for V2 messag
                           </svg>
                         </a>
                         <button
-                          class="chakra-button css-180krq8"
+                          class="chakra-button css-xgdu80"
                           type="button"
                         >
                           Subscribe
