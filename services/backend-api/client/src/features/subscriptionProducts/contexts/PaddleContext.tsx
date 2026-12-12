@@ -280,7 +280,7 @@ export const PaddleContextProvider = ({ children }: PropsWithChildren<{}>) => {
 
         // captureException keeps the failure visible in Sentry (it previously
         // only surfaced as an unhandled rejection); the error-reports POST
-        // surfaces it in Datadog, like checkout.error reports.
+        // surfaces it in telemetry, like checkout.error reports.
         captureException(error);
         fetch("/api/v1/error-reports", {
           method: "POST",

@@ -1,6 +1,6 @@
 {
   "name": "@monitorss/logger",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "",
   "main": "build/index.js",
   "types": "build/index.d.ts",
@@ -8,8 +8,9 @@
     "access": "public"
   },
   "scripts": {
-    "prepare": "tsc",
-    "build": "tsc",
+    "prepare": "npm run build",
+    "build": "node -e \"require('node:fs').rmSync('build', { recursive: true, force: true })\" && tsc",
+    "test": "npm run build && node --test test/*.test.js",
     "lint": "eslint src/"
   },
   "repository": {

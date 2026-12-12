@@ -1,7 +1,8 @@
 import 'reflect-metadata'
 import 'source-map-support/register'
-import log, { logDatadog } from './utils/log'
+import log from './utils/log'
 import setup from './utils/setup'
+import { createMonitoredDeliveryMetrics } from './utils/monitored-delivery-metrics'
 import { MikroORM } from '@mikro-orm/mongodb'
 import { GLOBAL_BLOCK_TYPE, RequestTimeoutError, RESTConsumer, RESTProducer } from '@synzen/discord-rest'
 import defaultConfig from './utils/config'
@@ -50,8 +51,7 @@ const recordArticleSuccess = async (orm: MikroORM, jobMeta: JobMeta, articleMeta
     await GeneralStat.increaseNumericStat(orm, GeneralStat.keys.ARTICLES_SENT)
   } catch (err) {
     const errMessage = `Failed to record article success (${(err as Error).message})`
-    log.error(errMessage)
-    logDatadog('error', errMessage, {
+    log.error(errMessage, {
       stack: (err as Error).stack
     })
   }
@@ -69,8 +69,7 @@ const recordArticleFailure = async (orm: MikroORM, jobMeta: JobMeta, articleMeta
     await orm.em.insert(record)
   } catch (err) {
     const errMessage = `Failed to record article failure (${(err as Error).message})`
-    log.error(errMessage)
-    logDatadog('error', errMessage, {
+    log.error(errMessage, {
       stack: (err as Error).stack
     })
   }
@@ -89,6 +88,7 @@ export interface ConsumerAppHandle {
 }
 
 export async function createConsumerApp(deps: ConsumerAppDeps): Promise<ConsumerAppHandle> {
+  const deliveryMetrics = createMonitoredDeliveryMetrics(deps.config.otlp?.service || 'discord-rest-listener-service')
   const { exit, config } = deps
   const initializedData = await setup(config)
   const { orm, amqpConnection, amqpChannelWrapper, pollInterval } = initializedData
@@ -99,8 +99,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     }
 
     exitRequested = true
-    log.error(message, error)
-    logDatadog('error', message, {
+    log.error(message, {
       stack: error?.stack,
     })
     exit(1)
@@ -133,39 +132,27 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     }
 
     const errorMessage = `Consumer error: ${err.message}`
-    log.error(errorMessage)
-    logDatadog('error', errorMessage, {
+    log.error(errorMessage, {
       stack: err.stack
-    })
-  })
-
-  consumer.on('next', (queueSize, pending) => {
-    logDatadog('info', `Job completed, moving to next (queueSize: ${queueSize}, pending: ${pending})`, {
-      queueSize,
-      pending
     })
   })
 
   consumer.on('LongRunningBucketRequest', details => {
     const message = `Long running bucket request detected`
     log.warn(message, details)
-    logDatadog('warn', message, details)
   })
 
   consumer.on('longRunningHandlerRequest', details => {
     const message = `Long running handler request detected`
     log.warn(message, details)
-    logDatadog('warn', message, details)
   })
 
   consumer.on('idle', () => {
     log.info('Consumer is idle')
-    logDatadog('info', 'Consumer is idle')
   })
 
   consumer.on('active', () => {
     log.info('Consumer is active')
-    logDatadog('info', 'Consumer is active')
   })
 
   consumer.on('jobCompleted', async (job, result) => {
@@ -188,25 +175,19 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
         })
       }
     } catch (err) {
-      log.error(`Failed to send feed delivery result to queue`, err)
-      logDatadog('error', `Failed to send feed delivery result to queue`, {
+      log.error(`Failed to send feed delivery result to queue`, {
         stack: (err as Error).stack
       })
     }
 
     if (result.status >= 200 && result.status < 300) {
+      deliveryMetrics.recordSuccess(job.route, config.monitoredChannelIds || [])
       log.debug(`Article delivered`, result)
-      logDatadog('info', `Article delivered`, meta)
     } else {
       log.warn(`Article delivery failed`, {
         ...meta,
         deliveryId: job.id,
         feedId: job.meta?.feedId,
-        status: result.status,
-        body: result.body
-      })
-      logDatadog('warn', `Article delivery failed`, {
-        ...meta,
         status: result.status,
         body: result.body
       })
@@ -236,8 +217,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
       }
     } catch (err) {
       const errMessage = `Failed to handle job completed: ${(err as Error).message}`
-      log.error(errMessage)
-      logDatadog('error', errMessage, {
+      log.error(errMessage, {
         stack: (err as Error).stack
       })
     }
@@ -246,10 +226,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
   consumer.on('jobError', async (error, job) => {
     const errorMessage = `Failed to process job ${job.id}: ${error.message}`
     const debugHistory = (error as RequestTimeoutError).debugHistory || ['no-debug-history']
-    log.error(`Job ${job.id} error: ${error.message}`, {
-      debugHistory
-    })
-    logDatadog('error', errorMessage, {
+    log.error(errorMessage, {
       stack: (error as Error).stack,
       debugHistory,
     })
@@ -268,8 +245,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
         })
       }
     } catch (err) {
-      log.debug(`Failed to send feed delivery error result to queue`, err)
-      logDatadog('error', `Failed to send feed delivery error result to queue`, {
+      log.error(`Failed to send feed delivery error result to queue`, {
         stack: (err as Error).stack
       })
     }
@@ -303,11 +279,10 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
       errorMessage = `Global block: type ${blockType}, delaying all requests by ${durationMs}ms`
     }
 
-    logDatadog('warn', errorMessage, {
+    log.warn(errorMessage, {
       durationMs,
       debugDetails
     })
-    log.warn(errorMessage)
 
     if (isHardBlock && config.exitOnGlobalBlock) {
       exit(0)
@@ -333,8 +308,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
   }, {
     onRetry: (attempt, error, delayMs) => {
       const message = `RabbitMQ consumer initialization failed (attempt ${attempt}), retrying in ${delayMs}ms`
-      log.warn(message, error.message)
-      logDatadog('warn', message, {
+      log.warn(message, {
         stack: error.stack
       })
     },
@@ -370,12 +344,10 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
     },
     onRecoverySuccess: () => {
       log.info('RabbitMQ consumer connection re-established')
-      logDatadog('info', 'RabbitMQ consumer connection re-established')
     },
     onRecoveryFailure: (error) => {
       const message = `Failed to re-establish RabbitMQ consumer connection`
-      log.warn(message, error.message)
-      logDatadog('warn', message, {
+      log.warn(message, {
         stack: error.stack
       })
     },
@@ -395,6 +367,7 @@ export async function createConsumerApp(deps: ConsumerAppDeps): Promise<Consumer
       await producer.close()
       await amqpConnection.close()
       await orm.close(true)
+      await deliveryMetrics.shutdown()
     },
   }
 }
@@ -404,7 +377,7 @@ if (require.main === module) {
     exit: process.exit.bind(process),
     config: defaultConfig,
   }).catch(err => {
-    log.error(`Failed to start app`, err)
+    log.error(`Failed to start app`, { stack: (err as Error).stack })
     process.exit(1)
   })
 }

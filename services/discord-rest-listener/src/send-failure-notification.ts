@@ -1,7 +1,7 @@
 import { MikroORM } from "@mikro-orm/core";
 import Feed from "./entities/Feed";
 import { ObjectId } from '@mikro-orm/mongodb'
-import log, { logDatadog } from "./utils/log";
+import log from "./utils/log";
 
 export async function disableFeed(orm: MikroORM, feedId: string, reason: string) {
   try {
@@ -13,8 +13,7 @@ export async function disableFeed(orm: MikroORM, feedId: string, reason: string)
     })
   } catch (err) {
     const errorMessage = `Failed to disable feed ${feedId}: ${(err as Error).message}`
-    log.error(errorMessage)
-    logDatadog('error', errorMessage, {
+    log.error(errorMessage, {
       stack: (err as Error).stack
     })
   }

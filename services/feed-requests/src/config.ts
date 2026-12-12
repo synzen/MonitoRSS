@@ -42,7 +42,6 @@ const environmentSchema = z.enum([
 export const configSchema = z.object({
   NODE_ENV: environmentSchema,
   FEED_REQUESTS_API_KEY: z.string().min(1),
-  FEED_REQUESTS_DATADOG_API_KEY: z.string().optional(),
   FEED_REQUESTS_POSTGRES_URI: z.string().min(1),
   // Retry backoff (ADR-011): how often a failing feed URL is re-fetched.
   // A URL always fetches on its own refresh cadence until it has gone without

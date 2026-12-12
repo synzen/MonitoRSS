@@ -253,7 +253,6 @@ function createTestConfig(
     BACKEND_API_SUPPORTER_GUILD_ID: undefined,
     BACKEND_API_SUPPORTER_ROLE_ID: undefined,
     BACKEND_API_SUPPORTER_SUBROLE_IDS: undefined,
-    BACKEND_API_DATADOG_API_KEY: undefined,
     BACKEND_API_SMTP_HOST: undefined,
     BACKEND_API_SMTP_USERNAME: undefined,
     BACKEND_API_SMTP_PASSWORD: undefined,
