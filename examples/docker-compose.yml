@@ -15,8 +15,6 @@ services:
         condition: service_healthy
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -37,8 +35,6 @@ services:
         condition: service_healthy
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -83,8 +79,6 @@ services:
         condition: service_started
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -127,8 +121,6 @@ services:
         condition: service_healthy
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -178,8 +170,6 @@ services:
         condition: service_started
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -227,8 +217,6 @@ services:
         condition: service_started
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -252,8 +240,6 @@ services:
         condition: service_started
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -275,8 +261,6 @@ services:
         condition: service_started
         required: true
     env_file:
-      - path: ./.env.prod
-        required: false
       - path: ./.env
         required: false
     environment:
@@ -304,8 +288,3 @@ volumes:
     driver: local
   mongodb-data: null
   rabbitmq-data: null
-x-env-files:
-  - path: ./.env.prod
-    required: false
-  - path: ./.env
-    required: false
