@@ -1,6 +1,18 @@
-FROM node:24 AS build
+FROM node:24 AS backend-build
 WORKDIR /usr/src/app
 
+ARG NPM_TOKEN
+COPY package*.json .npmrc ./
+RUN npm install
+
+COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build:compile
+
+FROM node:24 AS client-build
+WORKDIR /usr/src/app
+
+ARG NPM_TOKEN
 ARG VITE_FRESHDESK_WIDGET_ID
 ARG VITE_PADDLE_PW_AUTH
 ARG VITE_SENTRY_DSN
@@ -11,14 +23,11 @@ ARG SENTRY_PROJECT
 ARG SENTRY_AUTH_TOKEN
 ARG SENTRY_RELEASE
 
-ARG NPM_TOKEN
+COPY .npmrc ./
+COPY client/package*.json ./client/
+RUN cd client && npm install
 
-COPY package*.json .npmrc ./
-COPY client/package*.json client/
-
-RUN npm install && cd client && npm install
-
-COPY . ./
+COPY client ./client
 
 ENV SKIP_PREFLIGHT_CHECK=true
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
@@ -30,13 +39,22 @@ ENV SENTRY_ORG=$SENTRY_ORG
 ENV SENTRY_PROJECT=$SENTRY_PROJECT
 ENV SENTRY_RELEASE=$SENTRY_RELEASE
 
+RUN cd client && npm run build:compile
+
+FROM node:24 AS policy-check
+WORKDIR /usr/src/app
+COPY scripts/sync-premium-feed-policy.cjs ./scripts/sync-premium-feed-policy.cjs
+COPY src/shared/premium-feed-policy.json ./src/shared/premium-feed-policy.json
+COPY client/src/shared/premium-feed-policy.json ./client/src/shared/premium-feed-policy.json
+RUN node scripts/sync-premium-feed-policy.cjs --check && touch /tmp/policy-checked
+
 # Compose builds schedule-emitter from this target under the monolith image tag, so keep all runtime artifacts here.
-RUN npm run build && cd client && npm run build && mkdir -p /usr/src/backend-api/client && cp -r dist /usr/src/backend-api/client/dist
+FROM backend-build AS build
+COPY --from=policy-check /tmp/policy-checked /tmp/policy-checked
+COPY --from=client-build /usr/src/app/client/dist ./client/dist
+COPY --from=client-build /usr/src/app/client/dist /usr/src/backend-api/client/dist
 
 FROM build AS build-prod
-
-WORKDIR /usr/src/app
-
 RUN npm prune --production
 
 # Alpine will cause the app to mysteriously exit when attempting to register @fastify/secure-session

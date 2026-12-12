@@ -8,23 +8,17 @@ on:
     paths:
       - "services/**"
       - ".github/workflows/docker-images.yml"
+      - ".github/workflows/multi-platform-image.yml"
   pull_request:
     branches:
       - main
     paths:
       - "services/**"
       - ".github/workflows/docker-images.yml"
+      - ".github/workflows/multi-platform-image.yml"
 
 permissions:
   contents: read
-
-env:
-  REGISTRY: ghcr.io
-  USER_FEEDS_IMAGE_NAME: ${{ github.repository }}-user-feeds
-  FEED_REQUESTS_IMAGE_NAME: ${{ github.repository }}-feed-requests
-  MONOLITH_IMAGE_NAME: ${{ github.repository }}-monolith
-  BOT_PRESENCE_IMAGE_NAME: ${{ github.repository }}-bot-presence
-  DISCORD_REST_LISTENER_IMAGE_NAME: ${{ github.repository }}-discord-rest-listener
 
 jobs:
   detect-changes:
@@ -46,244 +40,95 @@ jobs:
             user-feeds:
               - 'services/user-feeds-next/**'
               - '.github/workflows/docker-images.yml'
+              - '.github/workflows/multi-platform-image.yml'
             feed-requests:
               - 'services/feed-requests/**'
               - '.github/workflows/docker-images.yml'
+              - '.github/workflows/multi-platform-image.yml'
             backend-api:
               - 'services/backend-api/**'
               - '.github/workflows/docker-images.yml'
+              - '.github/workflows/multi-platform-image.yml'
             bot-presence:
               - 'services/bot-presence/**'
               - '.github/workflows/docker-images.yml'
+              - '.github/workflows/multi-platform-image.yml'
             discord-rest-listener:
               - 'services/discord-rest-listener/**'
               - '.github/workflows/docker-images.yml'
+              - '.github/workflows/multi-platform-image.yml'
+
   user-feeds:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.user-feeds == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      attestations: write
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Log in to the Container registry
-        if: ${{ github.event_name == 'push' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.USER_FEEDS_IMAGE_NAME }}
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      - name: Build Docker image
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          platforms: linux/amd64,linux/arm64
-          context: services/user-feeds-next
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-      - name: Generate artifact attestation
-        if: ${{ github.event_name == 'push' }}
-        uses: actions/attest-build-provenance@v1
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.USER_FEEDS_IMAGE_NAME}}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+    uses: ./.github/workflows/multi-platform-image.yml
+    permissions: { contents: read, packages: write, attestations: write, id-token: write }
+    with:
+      image: ghcr.io/${{ github.repository }}-user-feeds
+      scope: user-feeds
+      context: services/user-feeds-next
+      push: ${{ github.event_name == 'push' }}
+      tags: |
+        type=ref,event=branch
+        type=ref,event=pr
 
   feed-requests:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.feed-requests == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      attestations: write
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Log in to the Container registry
-        if: ${{ github.event_name == 'push' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.FEED_REQUESTS_IMAGE_NAME }}
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      - name: Build Docker image
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          platforms: linux/amd64,linux/arm64
-          context: services/feed-requests
-          target: build
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-      - name: Generate artifact attestation
-        if: ${{ github.event_name == 'push' }}
-        uses: actions/attest-build-provenance@v1
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.FEED_REQUESTS_IMAGE_NAME}}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+    uses: ./.github/workflows/multi-platform-image.yml
+    permissions: { contents: read, packages: write, attestations: write, id-token: write }
+    with:
+      image: ghcr.io/${{ github.repository }}-feed-requests
+      scope: feed-requests
+      context: services/feed-requests
+      target: build
+      push: ${{ github.event_name == 'push' }}
+      tags: |
+        type=ref,event=branch
+        type=ref,event=pr
 
   monolith:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.backend-api == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      attestations: write
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Log in to the Container registry
-        if: ${{ github.event_name == 'push' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.MONOLITH_IMAGE_NAME }}
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      - name: Build Docker image
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          platforms: linux/amd64,linux/arm64
-          context: services/backend-api
-          file: services/backend-api/dockerfiles/web/mixed.Dockerfile
-          target: prod
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-      - name: Generate artifact attestation
-        if: ${{ github.event_name == 'push' }}
-        uses: actions/attest-build-provenance@v1
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.MONOLITH_IMAGE_NAME}}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+    uses: ./.github/workflows/multi-platform-image.yml
+    permissions: { contents: read, packages: write, attestations: write, id-token: write }
+    with:
+      image: ghcr.io/${{ github.repository }}-monolith
+      scope: monolith
+      context: services/backend-api
+      file: services/backend-api/dockerfiles/web/mixed.Dockerfile
+      target: prod
+      push: ${{ github.event_name == 'push' }}
+      tags: |
+        type=ref,event=branch
+        type=ref,event=pr
 
   bot-presence:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.bot-presence == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      attestations: write
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Log in to the Container registry
-        if: ${{ github.event_name == 'push' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.BOT_PRESENCE_IMAGE_NAME }}
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      - name: Build Docker image
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          platforms: linux/amd64,linux/arm64
-          context: services/bot-presence
-          target: prod
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-      - name: Generate artifact attestation
-        if: ${{ github.event_name == 'push' }}
-        uses: actions/attest-build-provenance@v1
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.BOT_PRESENCE_IMAGE_NAME}}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+    uses: ./.github/workflows/multi-platform-image.yml
+    permissions: { contents: read, packages: write, attestations: write, id-token: write }
+    with:
+      image: ghcr.io/${{ github.repository }}-bot-presence
+      scope: bot-presence
+      context: services/bot-presence
+      target: prod
+      push: ${{ github.event_name == 'push' }}
+      tags: |
+        type=ref,event=branch
+        type=ref,event=pr
 
   discord-rest-listener:
     needs: detect-changes
     if: ${{ needs.detect-changes.outputs.discord-rest-listener == 'true' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      attestations: write
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Log in to the Container registry
-        if: ${{ github.event_name == 'push' }}
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.DISCORD_REST_LISTENER_IMAGE_NAME }}
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-      - name: Build Docker image
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          platforms: linux/amd64,linux/arm64
-          context: services/discord-rest-listener
-          target: prod
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-      - name: Generate artifact attestation
-        if: ${{ github.event_name == 'push' }}
-        uses: actions/attest-build-provenance@v1
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.DISCORD_REST_LISTENER_IMAGE_NAME}}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+    uses: ./.github/workflows/multi-platform-image.yml
+    permissions: { contents: read, packages: write, attestations: write, id-token: write }
+    with:
+      image: ghcr.io/${{ github.repository }}-discord-rest-listener
+      scope: discord-rest-listener
+      context: services/discord-rest-listener
+      target: prod
+      push: ${{ github.event_name == 'push' }}
+      tags: |
+        type=ref,event=branch
+        type=ref,event=pr

@@ -323,8 +323,7 @@ services:
     # image) so a fresh `up` always runs current backend code — image rebuilds
     # are only needed for dependency changes, and the stale-COPY-layer trap (a
     # cached build silently running old source) is structurally impossible.
-    # Cheap here because Node reads modules once at boot; web-client stays
-    # in-image (see its comment).
+    # Node reads modules once at boot.
     volumes:
       - ./services/backend-api/src:/usr/src/app/src
     extra_hosts:
@@ -467,12 +466,12 @@ services:
       dockerfile: Dockerfile.dev
     working_dir: /usr/src/app/client
     restart: "no"
-    # Deliberately NOT bind-mounted (unlike web-api): vite transforms modules per
-    # request, and on a Windows host that I/O through the Docker file bridge made
-    # parallel-worker app loads exceed their timeouts (measured: 6/29 workspace
-    # specs failed on load). Client source changes therefore still require an
-    # image rebuild — use `build --no-cache web-client` (a cached `up --build`
-    # can silently reuse a stale COPY layer).
+    volumes:
+      - ./services/backend-api/client/src:/usr/src/app/client/src:ro
+      - ./services/backend-api/client/public:/usr/src/app/client/public:ro
+      - ./services/backend-api/client/index.html:/usr/src/app/client/index.html:ro
+      - ./services/backend-api/client/vite.config.ts:/usr/src/app/client/vite.config.ts:ro
+      - ./services/backend-api/client/tsconfig.json:/usr/src/app/client/tsconfig.json:ro
     depends_on:
       web-api:
         condition: service_healthy
