@@ -45,20 +45,6 @@ jobs:
 
       - run: npm ci -w e2e
 
-      - uses: docker/setup-buildx-action@v3
-        with:
-          driver-opts: default-load=true
-
-      - name: Warm client dependency cache
-        uses: docker/build-push-action@v6
-        with:
-          context: services/backend-api
-          file: services/backend-api/Dockerfile.dev
-          target: dependencies
-          outputs: type=cacheonly
-          cache-from: type=gha,scope=e2e-client
-          cache-to: ${{ matrix.shard == 1 && 'type=gha,scope=e2e-client,mode=max,ignore-error=true' || '' }}
-
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
@@ -90,19 +76,6 @@ jobs:
           cache: npm
 
       - run: npm ci -w e2e
-
-      - uses: docker/setup-buildx-action@v3
-        with:
-          driver-opts: default-load=true
-
-      - name: Warm client dependency cache
-        uses: docker/build-push-action@v6
-        with:
-          context: services/backend-api
-          file: services/backend-api/Dockerfile.dev
-          target: dependencies
-          outputs: type=cacheonly
-          cache-from: type=gha,scope=e2e-client
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -146,19 +119,6 @@ jobs:
           cache: npm
 
       - run: npm ci -w e2e
-
-      - uses: docker/setup-buildx-action@v3
-        with:
-          driver-opts: default-load=true
-
-      - name: Warm client dependency cache
-        uses: docker/build-push-action@v6
-        with:
-          context: services/backend-api
-          file: services/backend-api/Dockerfile.dev
-          target: dependencies
-          outputs: type=cacheonly
-          cache-from: type=gha,scope=e2e-client
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
