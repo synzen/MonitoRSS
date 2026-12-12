@@ -9,7 +9,7 @@
     "backfill-search-terms": "npx tsx backfill-search-terms.ts"
   },
   "dependencies": {
-    "mongodb": "^7.7.0",
+    "mongodb": "^7.9.0",
     "pg": "^8.23.1"
   },
   "devDependencies": {

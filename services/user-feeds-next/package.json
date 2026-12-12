@@ -14,21 +14,21 @@
     "@types/feedparser": "^2.3.0",
     "dayjs": "^1.11.23",
     "dotenv": "^18.0.7",
-    "fast-xml-parser": "^5.11.2",
-    "fastify": "^5.12.5",
+    "fast-xml-parser": "^5.12.1",
+    "fastify": "^5.12.6",
     "feedparser": "^2.6.0",
     "flat": "^6.0.1",
     "html-to-text": "^10.0.1",
-    "node-html-parser": "^9.0.4",
+    "node-html-parser": "^9.0.20",
     "object-path": "^0.11.8",
     "p-retry": "^8.0.1",
     "pg": "^8.23.1",
-    "qs": "^6.16.0",
+    "qs": "^6.16.1",
     "rabbitmq-client": "^5.0.8",
     "redis": "^6.3.0",
-    "undici": "^8.11.2",
+    "undici": "^8.12.2",
     "workerpool": "^10.0.3",
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "scripts": {
     "build": "tsc",
@@ -42,14 +42,14 @@
     "@types/node": "^26.6.5",
     "@types/object-path": "^0.11.4",
     "@types/pg": "^8.23.1",
-    "@typescript-eslint/eslint-plugin": "^8.71.1",
-    "@typescript-eslint/parser": "^8.71.1",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "eslint": "^9.39.5",
     "eslint-import-resolver-typescript": "^4.4.5",
     "eslint-plugin-import": "^2.32.0",
     "prettier": "3.9.10",
     "tsx": "^4.23.15",
-    "typescript-eslint": "^8.71.1"
+    "typescript-eslint": "^8.75.0"
   },
   "peerDependencies": {
     "typescript": "^5"
