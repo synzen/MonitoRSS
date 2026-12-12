@@ -32,9 +32,15 @@ Docker is required to easily coordinate and run multiple services at once.
 
 1. Install [Docker Engine](https://docs.docker.com/engine/install/)
 2. Install [Docker Compose](https://docs.docker.com/compose/install/)
-3. Create a deployment directory and download `docker-compose.yml` and `example.env` from the [release](../../releases) you want to install into it.
+3. Clone the stable v7 branch and enter its directory:
+
+   ```sh
+   git clone --branch stable/v7 https://github.com/synzen/MonitoRSS.git
+   cd MonitoRSS
+   ```
+
 4. Create a Discord application through [Discord's developer portal](https://discord.com/developers/applications) if you do not already have one
-5. Rename the downloaded `example.env` file to `.env`
+5. Create a copy of `.env.example` and name it `.env`
 6. Replace all relevant values in the `.env` file with your own values
    1. If you have your own MongoDB instance, set `BACKEND_API_MONGODB_URI` to your MongoDB URI
    2. Add your email at the end of `FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT` for feed hosts to be able to contact you if you violate their usage policies. For example, `MonitoRSS [Self-Hosted]/1.0 youremail@email.com`.
@@ -86,7 +92,7 @@ Releases follow [semantic versioning](https://semver.org/) and are published on 
 
 1. Back up your MongoDB data as a precaution (regular backups are a good idea regardless)
 2. Stop containers with `docker compose rm --stop -f`
-3. Review the release notes and apply any required configuration changes to your own Compose file. Set your desired version in `.env` using `MONITORSS_VERSION` (e.g., `MONITORSS_VERSION=8` for version 8).
+3. Review the release notes and apply any required configuration changes to your own Compose file. Set your desired version in `.env` using `MONITORSS_VERSION` (e.g., `MONITORSS_VERSION=7` for version 7).
 4. Pull latest images with `docker compose pull`
 5. Start containers with `docker compose up -d`
 
