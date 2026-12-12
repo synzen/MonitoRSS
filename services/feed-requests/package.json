@@ -25,14 +25,14 @@
     "@monitorss/logger": "^2.0.0",
     "dayjs": "^1.11.23",
     "dotenv": "^18.0.7",
-    "fastify": "^5.12.5",
+    "fastify": "^5.12.6",
     "iconv-lite": "^0.7.3",
     "pg": "^8.23.1",
-    "qs": "^6.16.0",
+    "qs": "^6.16.1",
     "rabbitmq-client": "^5.0.8",
     "redis": "^6.3.0",
-    "undici": "^8.11.2",
-    "zod": "^4.6.5"
+    "undici": "^8.12.2",
+    "zod": "^4.6.6"
   },
   "optionalDependencies": {
     "@synzen/platform-adapters": "0.23.0"
@@ -41,8 +41,8 @@
     "@types/node": "^26.6.5",
     "@types/pg": "^8.23.1",
     "@types/qs": "^6.9.20",
-    "@typescript-eslint/eslint-plugin": "^8.71.1",
-    "@typescript-eslint/parser": "^8.71.1",
+    "@typescript-eslint/eslint-plugin": "^8.75.0",
+    "@typescript-eslint/parser": "^8.75.0",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.6",
