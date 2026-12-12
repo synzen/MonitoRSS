@@ -116,9 +116,8 @@ UI, Sentry environment).
 `import.meta.env.PROD` is `true` in any Vite build, so which Paddle world the client talks to (API
 environment + price IDs) is decided by the explicit `VITE_PADDLE_ENVIRONMENT` variable instead (see
 `constants/paddleEnvironment.ts` in the client). The E2E stack sets it to `sandbox`, matching the
-sandbox credentials the billing specs use. `VITE_*` values are baked into the bundle at build time;
-the runner force-rebuilds `web-client` with `--no-cache` on every run, so this stays correct per
-run.
+sandbox credentials the billing specs use. `VITE_*` values are baked into the bundle at build time.
+Client source is mounted read-only, and the bundle is built inside the container on startup.
 
 ## Project Structure
 
