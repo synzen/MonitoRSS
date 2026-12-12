@@ -57,7 +57,7 @@ jobs:
           target: dependencies
           outputs: type=cacheonly
           cache-from: type=gha,scope=e2e-client
-          cache-to: ${{ github.event_name == 'push' && matrix.shard == 1 && 'type=gha,scope=e2e-client,mode=max,ignore-error=true' || '' }}
+          cache-to: ${{ matrix.shard == 1 && 'type=gha,scope=e2e-client,mode=max,ignore-error=true' || '' }}
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
