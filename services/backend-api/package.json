@@ -28,6 +28,7 @@
   },
   "scripts": {
     "build": "node scripts/sync-premium-feed-policy.cjs --check && tsc",
+    "build:compile": "tsc",
     "premium-policy:sync": "node scripts/sync-premium-feed-policy.cjs",
     "premium-policy:check": "node scripts/sync-premium-feed-policy.cjs --check",
     "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",

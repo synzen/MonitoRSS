@@ -5,12 +5,8 @@ on:
     tags:
       - 'v*'
 
-env:
-  REGISTRY: ghcr.io
-
 jobs:
   build-images:
-    runs-on: ubuntu-latest
     name: Build ${{ matrix.name }}
     permissions:
       contents: read
@@ -18,78 +14,41 @@ jobs:
       attestations: write
       id-token: write
     strategy:
+      fail-fast: false
       matrix:
         include:
           - name: user-feeds
-            image: synzen/monitorss-user-feeds
             context: services/user-feeds-next
             target: ""
             file: ""
           - name: feed-requests
-            image: synzen/monitorss-feed-requests
             context: services/feed-requests
             target: build
             file: ""
           - name: monolith
-            image: synzen/monitorss-monolith
             context: services/backend-api
             target: prod
             file: services/backend-api/dockerfiles/web/mixed.Dockerfile
           - name: bot-presence
-            image: synzen/monitorss-bot-presence
             context: services/bot-presence
             target: prod
             file: ""
           - name: discord-rest-listener
-            image: synzen/monitorss-discord-rest-listener
             context: services/discord-rest-listener
             target: prod
             file: ""
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Log in to the Container registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract metadata for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ matrix.image }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build and push Docker image
-        id: push
-        uses: docker/build-push-action@v6
-        with:
-          platforms: linux/amd64,linux/arm64
-          context: ${{ matrix.context }}
-          file: ${{ matrix.file || '' }}
-          target: ${{ matrix.target || '' }}
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-
-      - name: Generate artifact attestation
-        uses: actions/attest-build-provenance@v1
-        with:
-          subject-name: ${{ env.REGISTRY }}/${{ matrix.image }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          push-to-registry: true
+    uses: ./.github/workflows/multi-platform-image.yml
+    with:
+      image: ghcr.io/synzen/monitorss-${{ matrix.name }}
+      scope: ${{ matrix.name }}
+      context: ${{ matrix.context }}
+      file: ${{ matrix.file }}
+      target: ${{ matrix.target }}
+      push: true
+      tags: |
+        type=semver,pattern={{version}}
+        type=semver,pattern={{major}}.{{minor}}
+        type=semver,pattern={{major}}
 
   release:
     runs-on: ubuntu-latest
@@ -104,11 +63,11 @@ jobs:
         id: version
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
           if [[ "$VERSION" == *-alpha* ]] || [[ "$VERSION" == *-beta* ]] || [[ "$VERSION" == *-rc* ]]; then
-            echo "PRERELEASE=true" >> $GITHUB_OUTPUT
+            echo "PRERELEASE=true" >> "$GITHUB_OUTPUT"
           else
-            echo "PRERELEASE=false" >> $GITHUB_OUTPUT
+            echo "PRERELEASE=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create release

@@ -5,6 +5,7 @@
     "dev-mockapi": "cross-env ENV=development-mockapi vite --host --mode development-mockapi",
     "dev": "vite",
     "build": "node ../scripts/sync-premium-feed-policy.cjs --check && tsc && vite build",
+    "build:compile": "tsc && vite build",
     "preview": "vite preview",
     "lint": "eslint src",
     "test": "vitest"
