@@ -51,11 +51,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Normalize image name
+        id: image
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: echo "name=${IMAGE,,}" >> "$GITHUB_OUTPUT"
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ inputs.image }}
+          images: ${{ steps.image.outputs.name }}
           tags: ${{ inputs.tags }}
       - uses: docker/setup-buildx-action@v3
       - name: Build Docker image
@@ -67,7 +72,7 @@ jobs:
           file: ${{ inputs.file }}
           target: ${{ inputs.target }}
           labels: ${{ steps.meta.outputs.labels }}
-          outputs: ${{ inputs.push && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', inputs.image) || 'type=cacheonly' }}
+          outputs: ${{ inputs.push && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', steps.image.outputs.name) || 'type=cacheonly' }}
           cache-from: type=gha,scope=${{ inputs.scope }}-${{ matrix.arch }}
           cache-to: ${{ inputs.push && format('type=gha,scope={0}-{1},mode=max,ignore-error=true', inputs.scope, matrix.arch) || '' }}
       - name: Save image digest
@@ -108,18 +113,23 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Normalize image name
+        id: image
+        env:
+          IMAGE: ${{ inputs.image }}
+        run: echo "name=${IMAGE,,}" >> "$GITHUB_OUTPUT"
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ inputs.image }}
+          images: ${{ steps.image.outputs.name }}
           tags: ${{ inputs.tags }}
       - uses: docker/setup-buildx-action@v3
       - name: Create multi-platform image
         id: merge
         working-directory: /tmp/image-digests
         env:
-          IMAGE: ${{ inputs.image }}
+          IMAGE: ${{ steps.image.outputs.name }}
           METADATA: ${{ steps.meta.outputs.json }}
         run: |
           mapfile -t tags < <(jq -r '.tags[]' <<< "$METADATA")
@@ -135,6 +145,6 @@ jobs:
       - name: Generate artifact attestation
         uses: actions/attest-build-provenance@v1
         with:
-          subject-name: ${{ inputs.image }}
+          subject-name: ${{ steps.image.outputs.name }}
           subject-digest: ${{ steps.merge.outputs.digest }}
           push-to-registry: true
