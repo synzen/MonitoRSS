@@ -27,6 +27,7 @@ on:
 
 jobs:
   build:
+    name: Build ${{ matrix.arch }}
     strategy:
       fail-fast: false
       matrix:
