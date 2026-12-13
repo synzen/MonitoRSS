@@ -417,8 +417,11 @@ async function startServiceMode(
       confirm: true,
       maxAttempts: 3,
     });
-    await pub.send(queue, message);
-    await pub.close();
+    try {
+      await pub.send({ routingKey: queue, durable: true }, message);
+    } finally {
+      await pub.close();
+    }
   };
 
   // Create feed event consumer

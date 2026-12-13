@@ -57,7 +57,7 @@ export function createPublisher(connection: Connection): Publish {
     });
 
     try {
-      await pub.send(queue, message);
+      await pub.send({ routingKey: queue, durable: true }, message);
     } finally {
       await pub.close();
     }

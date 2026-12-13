@@ -1,10 +1,26 @@
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert';
 import { MessageBrokerQueue } from '@monitorss/contracts';
-import { createQueueConsumer } from './rabbitmq';
+import { createPublisher, createQueueConsumer } from './rabbitmq';
 import { silenceLogger } from '../test/helpers/silence-logger';
 
 silenceLogger();
+
+describe('createPublisher', () => {
+  it('publishes persistent messages and closes the publisher', async () => {
+    const send = mock.fn(async () => {});
+    const close = mock.fn(async () => {});
+    const connection = { createPublisher: () => ({ send, close }) };
+
+    await createPublisher(connection as never)('test-queue', { value: 1 });
+
+    assert.deepEqual(send.mock.calls[0].arguments, [
+      { routingKey: 'test-queue', durable: true },
+      { value: 1 },
+    ]);
+    assert.equal(close.mock.callCount(), 1);
+  });
+});
 
 describe('createQueueConsumer', () => {
   it('declares the queue as durable, matching the legacy consumer declaration', () => {

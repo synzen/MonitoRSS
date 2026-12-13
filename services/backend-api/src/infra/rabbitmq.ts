@@ -44,12 +44,16 @@ export function createPublisher(connection: Connection) {
     });
     const envelope = {
       routingKey: queue,
+      durable: true,
       ...(options?.expiration !== undefined
         ? { expiration: String(options.expiration) }
         : {}),
     };
-    await pub.send(envelope, message);
-    await pub.close();
+    try {
+      await pub.send(envelope, message);
+    } finally {
+      await pub.close();
+    }
   };
 }
 
