@@ -5,10 +5,8 @@ import {
   type MessageBrokerEventsServiceDeps,
 } from "../../src/services/message-broker-events/message-broker-events.service";
 import type { Config } from "../../src/config";
-import type {
-  IUserFeedRepository,
-  UserFeedForDelivery,
-} from "../../src/repositories/interfaces/user-feed.types";
+import type { IUserFeedRepository } from "../../src/repositories/interfaces/user-feed.types";
+import type { FeedBenefitsScope } from "../../src/services/supporters/feed-benefits-scope";
 import type { SupportersService } from "../../src/services/supporters/supporters.service";
 import type { NotificationsService } from "../../src/services/notifications/notifications.service";
 import { generateTestId } from "./test-id";
@@ -187,7 +185,7 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
       const supportersService: MockSupportersService = {
         syncDiscordSupporterRoles: mock.fn(() => Promise.resolve()),
         getBenefitsOfDiscordUser,
-        resolveFeedBenefits: mock.fn(async (feed: UserFeedForDelivery) => ({
+        resolveFeedBenefits: mock.fn(async (scope: FeedBenefitsScope) => ({
           maxFeeds: 0,
           maxDailyArticles: 0,
           refreshRateSeconds: 600,
@@ -195,7 +193,9 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
           articleRateLimits: [],
           dormant: false,
           ...(options.supportersService?.resolveFeedBenefitsResult ??
-            (await getBenefitsOfDiscordUser(feed.user.discordUserId))),
+            (scope.scope === "personal"
+              ? await getBenefitsOfDiscordUser(scope.discordUserId)
+              : { allowCustomPlaceholders: false, allowExternalProperties: false })),
         })),
       };
 

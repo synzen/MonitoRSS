@@ -10,6 +10,10 @@ import {
 import { Types } from "mongoose";
 import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
 import {
+  getFeedBenefitsScope,
+  type FeedBenefitsScope,
+} from "../../services/supporters/feed-benefits-scope";
+import {
   UserFeedManagerStatus,
   UserFeedScheduleMode,
 } from "../../repositories/shared/enums";
@@ -129,7 +133,7 @@ interface SupportersServiceForFormat {
   defaultSupporterRefreshRateSeconds: number;
   areSupportersEnabled(): Promise<boolean | undefined>;
   resolveFeedBenefits(
-    feed: Pick<IUserFeed, "workspaceId" | "user">,
+    scope: FeedBenefitsScope,
   ): Promise<{
     refreshRateSeconds: number;
     premiumFeedRefreshRateFloorSeconds?: number;
@@ -147,7 +151,9 @@ export async function formatUserFeedResponse(
   );
 
   const isOwner = feed.user.discordUserId === discordUserId;
-  const feedBenefits = await supportersService.resolveFeedBenefits(feed);
+  const feedBenefits = await supportersService.resolveFeedBenefits(
+    getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
+  );
   const supportersEnabled =
     (await supportersService.areSupportersEnabled()) === true;
   const premiumFloorSeconds = feed.isMeteredPlatformFeed
@@ -987,10 +993,9 @@ export async function getUserFeedsHandler(
       filters: { hasConnections: false },
     }),
     userFeedRepository.getPremiumFeedCount({ discordUserId, workspaceId }),
-    supportersService.resolveFeedBenefits({
-      workspaceId,
-      user: { discordUserId },
-    }),
+    supportersService.resolveFeedBenefits(
+      getFeedBenefitsScope(workspaceId, discordUserId),
+    ),
   ]);
 
   const premiumFeedLimit = feedBenefits.premiumFeedAllowance;
@@ -1043,8 +1048,8 @@ export async function retryFailedFeedsHandler(
     user.id,
   );
   const benefits = await supportersService.resolveFeedBenefits({
+    scope: "workspace",
     workspaceId,
-    user: { discordUserId: request.discordUserId },
   });
   if (benefits.dormant) {
     throw new WorkspaceNotSubscribedException(

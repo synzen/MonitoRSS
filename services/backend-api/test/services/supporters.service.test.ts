@@ -150,8 +150,8 @@ describe("SupportersService", { concurrency: true }, () => {
       await ctx.createValidSupporter();
 
       const benefits = await ctx.service.resolveFeedBenefits({
+        scope: "workspace",
         workspaceId: ctx.generateId(),
-        user: { discordUserId: ctx.discordUserId },
       });
 
       assert.strictEqual(
@@ -169,7 +169,8 @@ describe("SupportersService", { concurrency: true }, () => {
       await ctx.createValidSupporter();
 
       const benefits = await ctx.service.resolveFeedBenefits({
-        user: { discordUserId: ctx.discordUserId },
+        scope: "personal",
+        discordUserId: ctx.discordUserId,
       });
 
       assert.strictEqual(benefits.refreshRateSeconds, 120);
@@ -205,8 +206,8 @@ describe("SupportersService", { concurrency: true }, () => {
       });
 
       const benefits = await ctx.service.resolveFeedBenefits({
+        scope: "workspace",
         workspaceId: ctx.generateId(),
-        user: { discordUserId: ctx.discordUserId },
       });
 
       assert.strictEqual(benefits.allowCustomPlaceholders, false);

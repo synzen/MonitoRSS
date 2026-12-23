@@ -28,6 +28,10 @@ import {
   type AppTestContext,
 } from "../helpers/test-context";
 import type { IUserFeed } from "../../src/repositories/interfaces/user-feed.types";
+import {
+  getFeedBenefitsScope,
+  type FeedBenefitsScope,
+} from "../../src/services/supporters/feed-benefits-scope";
 import type { IDiscordChannelConnection } from "../../src/repositories/interfaces/feed-connection.types";
 import {
   FeedConnectionDisabledCode,
@@ -172,14 +176,16 @@ describe(
       );
       mockSupportersService = {
         getBenefitsOfDiscordUser,
-        resolveFeedBenefits: mock.fn(async (feed: IUserFeed) => ({
+        resolveFeedBenefits: mock.fn(async (scope: FeedBenefitsScope) => ({
           maxFeeds: 5,
           maxDailyArticles: 100,
           refreshRateSeconds: 600,
           allowWebhooks: true,
           articleRateLimits: [],
           dormant: false,
-          ...(await getBenefitsOfDiscordUser(feed.user.discordUserId)),
+          ...(await getBenefitsOfDiscordUser(
+            scope.scope === "personal" ? scope.discordUserId : undefined,
+          )),
         })),
       };
       mockUsersService = {
@@ -231,7 +237,7 @@ describe(
           }),
       );
       mockSupportersService.resolveFeedBenefits.mock.mockImplementation(
-        async (feed: IUserFeed) => ({
+        async (scope: FeedBenefitsScope) => ({
           maxFeeds: 5,
           maxDailyArticles: 100,
           refreshRateSeconds: 600,
@@ -239,7 +245,7 @@ describe(
           articleRateLimits: [],
           dormant: false,
           ...(await mockSupportersService.getBenefitsOfDiscordUser(
-            feed.user.discordUserId,
+            scope.scope === "personal" ? scope.discordUserId : undefined,
           )),
         }),
       );
@@ -821,10 +827,7 @@ describe(
         const updateInput = {
           accessToken: "access-token",
           oldConnection,
-          feed: {
-            user: { discordUserId: "user-id" },
-            connections: createdFeed.connections,
-          },
+          benefitsScope: getFeedBenefitsScope(undefined, "user-id"),
           updates: {
             name: "updatedName",
             filters: { expression: { foo: "bar" } },
@@ -963,7 +966,7 @@ describe(
           connectionIdToUse,
           {
             accessToken: "access-token",
-            feed: createdFeed,
+            benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
             oldConnection,
             updates: {
               disabledCode: FeedConnectionDisabledCode.BadFormat,
@@ -1004,7 +1007,7 @@ describe(
           {
             accessToken: "access-token",
             oldConnection,
-            feed: createdFeed,
+            benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
             updates: { splitOptions },
           },
         );
@@ -1051,7 +1054,7 @@ describe(
           {
             accessToken: "access-token",
             oldConnection,
-            feed: createdFeed,
+            benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
             updates: {
               filters: null,
               disabledCode: null,
@@ -1105,7 +1108,7 @@ describe(
               connectionIdToUse,
               {
                 accessToken: "access-token",
-                feed: createdFeed,
+                benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
                 oldConnection,
                 updates: {
                   details: { channel: { id: "updatedChannelId" } },
@@ -1144,7 +1147,7 @@ describe(
               connectionIdToUse,
               {
                 accessToken: "access-token",
-                feed: createdFeed,
+                benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
                 oldConnection,
                 updates: {
                   details: { channel: { id: "updatedChannelId" } },
@@ -1184,7 +1187,7 @@ describe(
               {
                 accessToken: "access-token",
                 oldConnection,
-                feed: createdFeed,
+                benefitsScope: getFeedBenefitsScope(undefined, createdFeed.user.discordUserId),
                 updates: {
                   filters: {
                     expression: { foo: "bar", baz: "qux" },
