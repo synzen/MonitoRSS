@@ -1,7 +1,7 @@
-import { test as setup } from "@playwright/test";
+import { expect, test as setup } from "@playwright/test";
 import { writeFileSync } from "fs";
 import { join } from "path";
-import { startTunnel } from "../../helpers/tunnel";
+import { startTunnel, stopTunnel } from "../../helpers/tunnel";
 import {
   updateNotificationUrl,
   setNotificationTrafficSource,
@@ -19,13 +19,14 @@ const BACKEND_PORT = parseInt(
   10,
 );
 const WEBHOOK_PATH = "/api/v1/subscription-products/paddle-webhook";
+const TUNNEL_READY_TIMEOUT_MS = 8 * 60_000;
 const PADDLE_STATE_PATH = join(
   process.cwd(),
   `.paddle-state${instanceSuffix}.json`,
 );
 
 setup("start tunnel and configure Paddle", async () => {
-  setup.setTimeout(120_000);
+  setup.setTimeout(TUNNEL_READY_TIMEOUT_MS + 60_000);
 
   const missing = REQUIRED_ENV_VARS.filter((v) => !process.env[v]);
   if (missing.length > 0) {
@@ -36,6 +37,37 @@ setup("start tunnel and configure Paddle", async () => {
   }
 
   const tunnelUrl = await startTunnel(BACKEND_PORT);
+  const healthUrl = new URL("/api/v1/health", tunnelUrl);
+
+  // Cloudflared prints the assigned URL before its public DNS and route are ready.
+  await expect
+    .poll(
+      async () => {
+        try {
+          const response = await fetch(healthUrl, {
+            signal: AbortSignal.timeout(5_000),
+          });
+          return response.ok
+            ? await response.json()
+            : `HTTP ${response.status}`;
+        } catch (error) {
+          return error instanceof Error
+            ? String(error.cause ?? error)
+            : String(error);
+        }
+      },
+      {
+        message: "The public Paddle webhook tunnel must reach the backend",
+        timeout: TUNNEL_READY_TIMEOUT_MS,
+        intervals: [5_000],
+      },
+    )
+    .toEqual({ ok: 1 })
+    .catch(async (error) => {
+      await stopTunnel();
+      throw error;
+    });
+
   await updateNotificationUrl(`${tunnelUrl}${WEBHOOK_PATH}`);
   // Deliver simulation webhooks (not just live platform traffic) for the whole
   // run, so parallel tests don't each have to toggle this shared global.
