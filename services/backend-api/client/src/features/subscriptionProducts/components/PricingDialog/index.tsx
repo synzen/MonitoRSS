@@ -371,7 +371,6 @@ export const PricingDialog = ({ isOpen, onClose, onOpen, target }: Props) => {
                       isOnPersonalPlan={isOnPersonalPlan}
                       isPersonalIntervalMismatch={isPersonalIntervalMismatch}
                       ownsWorkspaceNeedingBilling={!!workspaceNeedingBilling}
-                      focusWorkspace={target === "workspace"}
                       workspaceRegionRef={workspaceRegionRef}
                       onChoosePersonal={() =>
                         onClickPrice(personalPrice?.id, ProductKey.Tier1, false)

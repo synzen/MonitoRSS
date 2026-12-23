@@ -40,7 +40,6 @@ interface Props {
   isOnPersonalPlan: boolean;
   isPersonalIntervalMismatch: boolean;
   ownsWorkspaceNeedingBilling: boolean;
-  focusWorkspace: boolean;
   workspaceRegionRef: React.RefObject<HTMLDivElement | null>;
   onChoosePersonal: () => void;
   onChooseWorkspace: (feeds: number) => void;
@@ -100,7 +99,6 @@ export const PricingComparison = ({
   isOnPersonalPlan,
   isPersonalIntervalMismatch,
   ownsWorkspaceNeedingBilling,
-  focusWorkspace,
   workspaceRegionRef,
   onChoosePersonal,
   onChooseWorkspace,
@@ -116,10 +114,6 @@ export const PricingComparison = ({
     pricing: workspacePricing,
   });
   const premiumFeeds = resolveWorkspacePremiumFeeds(feeds);
-
-  useEffect(() => {
-    if (focusWorkspace) setCapacityOpen(true);
-  }, [focusWorkspace]);
 
   useEffect(() => {
     const header = planHeaderRef.current;

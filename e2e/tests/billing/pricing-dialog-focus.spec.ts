@@ -1,9 +1,45 @@
 import { test, expect } from "../../fixtures/test-fixtures";
 import { findLowContrastContent } from "../../helpers/contrast";
 import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
-import { enableWorkspacesFeatureInDb } from "../../helpers/workspaces-db";
+import {
+  enableWorkspacesFeatureInDb,
+  getUserMongoIdFromDiscordId,
+  seedPersonalFeedsInDb,
+} from "../../helpers/workspaces-db";
+import { MOCK_RSS_FEED_URL } from "../../helpers/constants";
 
 test.describe("Pricing dialog focus management", () => {
+  test("opens Team capacity only after Change when increasing the feed limit", async ({ page }) => {
+    await page.goto("/feeds");
+    const discordUserId = await getDiscordUserIdFromPage(page);
+    const userId = await getUserMongoIdFromDiscordId(discordUserId);
+    await seedPersonalFeedsInDb({
+      userId,
+      discordUserId,
+      feeds: Array.from({ length: 5 }, (_, index) => ({
+        title: `Feed ${index + 1}`,
+        url: MOCK_RSS_FEED_URL,
+      })),
+    });
+    await page.reload();
+
+    await page.getByRole("button", { name: "Add Feed", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: /feed limit reached/i })).toBeVisible();
+    await page.getByRole("button", { name: "Increase Limits" }).click();
+
+    const pricing = page.getByRole("dialog", { name: "Pricing", exact: true });
+    const slots = pricing.getByRole("row", { name: /feed slots/i });
+    const change = slots.getByRole("button", { name: "Change Team feed capacity" });
+    const capacity = page.getByRole("dialog", { name: "Adjust Team capacity" });
+    await expect(change).toBeVisible();
+    await expect(capacity).toBeHidden();
+
+    await change.click();
+    await expect(capacity).toBeVisible();
+    await capacity.getByRole("button", { name: "Done" }).click();
+    await expect(change).toBeFocused();
+  });
+
   test("stays open when tabbing after being opened via the keyboard", async ({
     page,
   }) => {
