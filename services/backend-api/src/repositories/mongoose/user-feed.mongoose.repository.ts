@@ -2345,46 +2345,33 @@ export class UserFeedMongooseRepository
   async cloneConnectionToFeeds(
     input: CloneConnectionToFeedsInput,
   ): Promise<CloneConnectionToFeedsResult> {
-    const {
-      targetFeedIds,
-      ownershipDiscordUserId,
-      search,
-      excludeFeedIds,
-      connectionData,
-    } = input;
-
-    const useSelectedFeeds = targetFeedIds && targetFeedIds.length > 0;
-
-    let feedQuery: Record<string, unknown>;
-
-    if (useSelectedFeeds) {
-      feedQuery = {
-        _id: {
-          $in: targetFeedIds.map((id) => this.stringToObjectId(id)),
-        },
-        ...(ownershipDiscordUserId
-          ? this.getOwnershipFilter(ownershipDiscordUserId)
-          : {}),
-      };
-    } else if (ownershipDiscordUserId) {
-      feedQuery = {
-        ...(excludeFeedIds?.length
-          ? {
-              _id: {
-                $nin: excludeFeedIds.map((id) => this.stringToObjectId(id)),
-              },
-            }
-          : {}),
-        $and: [
-          this.getOwnershipFilter(ownershipDiscordUserId),
-          ...(search ? [this.getSearchFilter(search)] : []),
-        ],
-      };
-    } else {
-      feedQuery = {};
+    const { ownerDiscordUserId, target, connectionData } = input;
+    if (!ownerDiscordUserId) {
+      throw new TypeError("An owner is required to clone connections to feeds");
     }
 
-    const feedsToUpdate = this.model.find(feedQuery).cursor();
+    const ownershipFilter = this.getOwnershipFilter(ownerDiscordUserId);
+    const selectionFilter =
+      target.type === "selected"
+        ? {
+            _id: { $in: target.feedIds.map((id) => this.stringToObjectId(id)) },
+          }
+        : {
+            ...(target.excludeFeedIds?.length
+              ? {
+                  _id: {
+                    $nin: target.excludeFeedIds.map((id) =>
+                      this.stringToObjectId(id),
+                    ),
+                  },
+                }
+              : {}),
+            ...(target.search ? this.getSearchFilter(target.search) : {}),
+          };
+
+    const feedsToUpdate = this.model
+      .find({ $and: [ownershipFilter, selectionFilter] })
+      .cursor();
     const bulkWriteDocs: Parameters<typeof this.model.bulkWrite>[0] = [];
     const feedIdToConnectionId: Array<{
       feedId: string;
@@ -2402,7 +2389,7 @@ export class UserFeedMongooseRepository
 
       bulkWriteDocs.push({
         updateOne: {
-          filter: { _id: feedDoc._id },
+          filter: { _id: feedDoc._id, ...ownershipFilter },
           update: {
             $push: {
               "connections.discordChannels": {
@@ -2415,11 +2402,41 @@ export class UserFeedMongooseRepository
       });
     }
 
-    if (bulkWriteDocs.length > 0) {
-      await this.model.bulkWrite(bulkWriteDocs);
+    if (bulkWriteDocs.length === 0) {
+      return { feedIdToConnectionId };
     }
 
-    return { feedIdToConnectionId };
+    const result = await this.model.bulkWrite(bulkWriteDocs);
+    if (result.modifiedCount === bulkWriteDocs.length) {
+      return { feedIdToConnectionId };
+    }
+
+    // A feed can disappear or change ownership after the cursor selects it.
+    const updatedFeeds = await this.model
+      .find(
+        {
+          _id: {
+            $in: feedIdToConnectionId.map(({ feedId }) =>
+              this.stringToObjectId(feedId),
+            ),
+          },
+        },
+        { "connections.discordChannels.id": 1 },
+      )
+      .lean();
+    const updatedConnectionIds = new Set(
+      updatedFeeds.flatMap(
+        (feed) =>
+          feed.connections?.discordChannels?.map(({ id }) => id.toString()) ??
+          [],
+      ),
+    );
+
+    return {
+      feedIdToConnectionId: feedIdToConnectionId.filter(({ connectionId }) =>
+        updatedConnectionIds.has(connectionId),
+      ),
+    };
   }
 
   private buildCopySettingsFilter(target: CopySettingsTarget) {

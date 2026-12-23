@@ -627,6 +627,19 @@ export class FeedConnectionsDiscordChannelsService {
       targetFeedExcludeIds,
     } = input;
 
+    const target =
+      targetFeedSelectionType === UserFeedTargetFeedSelectionType.Selected
+        ? { type: "selected" as const, feedIds: targetFeedIds ?? [] }
+        : {
+            type: "all" as const,
+            search: targetFeedSearch,
+            excludeFeedIds: targetFeedExcludeIds,
+          };
+
+    if (target.type === "selected" && target.feedIds.length === 0) {
+      return { ids: [] };
+    }
+
     let channelDetailsToUse: IDiscordChannelConnection["details"]["channel"] =
       connection.details.channel;
 
@@ -660,9 +673,6 @@ export class FeedConnectionsDiscordChannelsService {
       newWebhookToken = newWebhook.token as string;
     }
 
-    const useSelectedFeeds =
-      targetFeedSelectionType === UserFeedTargetFeedSelectionType.Selected;
-
     const connectionData = {
       ...connection,
       name,
@@ -681,10 +691,8 @@ export class FeedConnectionsDiscordChannelsService {
 
     try {
       const result = await this.deps.userFeedRepository.cloneConnectionToFeeds({
-        targetFeedIds: useSelectedFeeds ? targetFeedIds : undefined,
-        ownershipDiscordUserId: userDiscordUserId,
-        search: useSelectedFeeds ? undefined : targetFeedSearch,
-        excludeFeedIds: useSelectedFeeds ? undefined : targetFeedExcludeIds,
+        ownerDiscordUserId: userDiscordUserId,
+        target,
         connectionData,
       });
 

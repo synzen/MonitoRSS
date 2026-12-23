@@ -303,10 +303,10 @@ export interface WorkspaceMaxDailyArticlesSyncInput {
 }
 
 export interface CloneConnectionToFeedsInput {
-  targetFeedIds?: string[];
-  ownershipDiscordUserId?: string;
-  search?: string;
-  excludeFeedIds?: string[];
+  ownerDiscordUserId: string;
+  target:
+    | { type: "selected"; feedIds: string[] }
+    | { type: "all"; search?: string; excludeFeedIds?: string[] };
   connectionData: Record<string, unknown>;
 }
 

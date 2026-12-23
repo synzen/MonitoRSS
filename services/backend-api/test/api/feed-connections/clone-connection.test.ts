@@ -688,6 +688,109 @@ describe(
           );
         });
 
+        it("leaves feeds unchanged when the selection is empty", async () => {
+          const discordUserId = generateSnowflake();
+          const user = await ctx.asUser(discordUserId);
+          const { feedId, connectionId } = await createTestFeedWithConnection(
+            ctx,
+            {
+              discordUserId,
+            },
+          );
+
+          for (const targetFeedIds of [undefined, []]) {
+            const response = await user.fetch(testUrl(feedId, connectionId), {
+              method: "POST",
+              body: JSON.stringify(
+                validBody({
+                  targetFeedSelectionType: "selected",
+                  targetFeedIds,
+                }),
+              ),
+            });
+
+            assert.strictEqual(response.status, 200);
+            assert.deepStrictEqual(await response.json(), {
+              result: { ids: [] },
+            });
+          }
+
+          const feed = await ctx.container.userFeedRepository.findById(feedId);
+          assert.deepStrictEqual(
+            feed?.connections.discordChannels.map(
+              (connection) => connection.id,
+            ),
+            [connectionId],
+          );
+        });
+
+        it("skips a target that changes ownership before the write", async (t) => {
+          const isolatedCtx = await createAppTestContext();
+          t.after(() => isolatedCtx.teardown());
+          const discordUserId = generateSnowflake();
+          const user = await isolatedCtx.asUser(discordUserId);
+          const source = await createTestFeedWithConnection(isolatedCtx, {
+            discordUserId,
+          });
+          const target = await createTestFeedWithConnection(isolatedCtx, {
+            discordUserId,
+          });
+          const transferred = await createTestFeedWithConnection(isolatedCtx, {
+            discordUserId,
+          });
+          const feedModel = isolatedCtx.connection.model("UserFeed");
+          const bulkWrite = feedModel.bulkWrite.bind(feedModel);
+
+          t.mock.method(
+            feedModel,
+            "bulkWrite",
+            async (...args: Parameters<typeof bulkWrite>) => {
+              await feedModel.updateOne(
+                { _id: transferred.feedId },
+                { $set: { "user.discordUserId": generateSnowflake() } },
+              );
+              return bulkWrite(...args);
+            },
+          );
+
+          const response = await user.fetch(
+            testUrl(source.feedId, source.connectionId),
+            {
+              method: "POST",
+              body: JSON.stringify(
+                validBody({
+                  targetFeedSelectionType: "selected",
+                  targetFeedIds: [target.feedId, transferred.feedId],
+                }),
+              ),
+            },
+          );
+
+          assert.strictEqual(response.status, 200);
+          const targetFeed =
+            await isolatedCtx.container.userFeedRepository.findById(
+              target.feedId,
+            );
+          const clone = targetFeed?.connections.discordChannels.find(
+            (connection) => connection.name === "cloned-connection",
+          );
+          assert.ok(clone);
+          assert.deepStrictEqual(await response.json(), {
+            result: { ids: [clone.id] },
+          });
+
+          const transferredFeed =
+            await isolatedCtx.container.userFeedRepository.findById(
+              transferred.feedId,
+            );
+          assert.deepStrictEqual(
+            transferredFeed?.connections.discordChannels.map(
+              (connection) => connection.id,
+            ),
+            [transferred.connectionId],
+          );
+        });
+
         it("clones to multiple selected target feeds", async () => {
           const discordUserId = generateSnowflake();
           const user = await ctx.asUser(discordUserId);
