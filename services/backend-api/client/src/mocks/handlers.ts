@@ -308,6 +308,7 @@ const handlers = [
         role: workspace.role,
         needsBilling: workspace.needsBilling,
         maxFeeds: workspace.maxFeeds,
+        maxDailyArticles: workspace.maxDailyArticles,
       },
     });
   }),

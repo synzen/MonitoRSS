@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "../../fixtures/test-fixtures";
-import { getDiscordUserIdFromPage } from "../../helpers/paddle-db";
+import { getDiscordUserIdFromPage, setPersonalFeedLimitInDb } from "../../helpers/paddle-db";
 import { enableWorkspacesFeatureInDb, setVerifiedEmailInDb } from "../../helpers/workspaces-db";
 import { addFeedViaDiscovery } from "../../helpers/discovery";
 
@@ -37,6 +37,8 @@ test.describe("Workspace feeds", () => {
   }) => {
     await page.goto("/feeds");
     await waitForAuthenticatedApp(page);
+    const discordUserId = await getDiscordUserIdFromPage(page);
+    await setPersonalFeedLimitInDb(discordUserId, 3);
     await enableWorkspacesForCurrentUser(page);
 
     await createWorkspace(page, `E2E Feeds Workspace ${Date.now()}`);
@@ -53,6 +55,8 @@ test.describe("Workspace feeds", () => {
     await page.getByRole("button", { name: "More ways to add feeds" }).click();
     await page.getByRole("menuitem", { name: /add multiple feeds/i }).click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${slug}/add-feeds$`));
+    await expect(page.getByText("1/5", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Increase Limits" })).toHaveCount(0);
   });
 
   test('omits the "Shared with Me" column in workspace scope', async ({ page }) => {

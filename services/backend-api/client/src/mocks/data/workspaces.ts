@@ -8,6 +8,7 @@ const mockWorkspaces: Workspace[] = [
     role: "owner",
     needsBilling: false,
     maxFeeds: 30,
+    maxDailyArticles: 1000,
   },
   {
     id: "workspace-2",
@@ -16,6 +17,7 @@ const mockWorkspaces: Workspace[] = [
     role: "admin",
     needsBilling: false,
     maxFeeds: 30,
+    maxDailyArticles: 1000,
   },
 ];
 

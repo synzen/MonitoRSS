@@ -28,6 +28,7 @@ export const WorkspaceSchema = object({
   // The workspace's feed limit. Present on the detail endpoint; the list endpoint
   // omits it, so it is optional.
   maxFeeds: number().optional(),
+  maxDailyArticles: number().optional(),
   // The workspace's Reddit connection (detail endpoint only). One member's personal
   // grant backs the whole workspace's Reddit feeds; connectedBy names that member.
   redditConnection: object({

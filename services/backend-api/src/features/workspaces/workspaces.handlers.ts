@@ -93,11 +93,8 @@ export async function getWorkspaceHandler(
       )
     : null;
 
-  // The workspace's feed limit (hardcoded today; workspace Paddle subscription
-  // later). Surfaced so the client can render the workspace's feed-limit bar.
-  const { maxFeeds } = await supportersService.getWorkspaceBenefits(
-    workspace.id,
-  );
+  const { maxFeeds, maxDailyArticles } =
+    await supportersService.getWorkspaceBenefits(workspace.id);
 
   // The workspace's Reddit connection state with named attribution ("Connected
   // by X"), so members always see whose personal grant backs the workspace.
@@ -155,6 +152,7 @@ export async function getWorkspaceHandler(
       slug: workspace.slug,
       role,
       maxFeeds,
+      maxDailyArticles,
       redditConnection,
       subscription,
       conversion,

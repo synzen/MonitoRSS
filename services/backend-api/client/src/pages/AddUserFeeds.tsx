@@ -473,29 +473,29 @@ const UploadProgressView = ({
 const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void }) => {
   const { data: discordUserMe } = useDiscordUserMe();
   const { data: userMe } = useUserMe();
-  const { data: userFeedsResults } = useUserFeeds({
+  const { data: userFeedsResults, isPreviousData } = useUserFeeds({
     limit: 1,
     offset: 0,
   });
   const { onOpen: onOpenPricingDialog } = useContext(PricingDialogContext);
   const [urls, setUrls] = useState<string[]>();
   const [ignoreExisting, setIgnoreExisting] = useState(false);
-  const [error, setError] = useState<"EMPTY" | "WILL_EXCEED_LIMIT" | "FAILED_TO_DEDUPLICATE">();
+  const [error, setError] = useState<"EMPTY" | "FAILED_TO_DEDUPLICATE">();
   const {
     mutateAsync: deduplicateUrls,
     error: deduplicateError,
     status: deduplicateStatus,
   } = useCreateUserFeedDeduplicatedUrls();
   const navigate = useNavigate();
-  const { workspaceSlug } = useFeedScope();
+  const { workspaceId, workspaceSlug, maxFeeds, maxDailyArticles } = useFeedScope();
   const scope = workspaceSlug ? { workspaceSlug } : undefined;
   const scopeCrumbLabel = useScopeCrumbLabel();
 
-  const remainingFeedsAllowed =
-    discordUserMe && userFeedsResults
-      ? Math.max(discordUserMe.maxUserFeeds - userFeedsResults.total, 0)
-      : 99999;
-  const isAtFeedLimit = remainingFeedsAllowed <= 0;
+  const feedCount = isPreviousData ? undefined : userFeedsResults?.total;
+  const feedLimit = workspaceId ? maxFeeds : discordUserMe?.maxUserFeeds;
+  const dailyArticleLimit = workspaceId
+    ? maxDailyArticles
+    : userMe && (userMe.result.subscription.product.key === ProductKey.Free ? 50 : 1000);
 
   const onChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setError(undefined);
@@ -587,33 +587,31 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
                 <Heading as="h2" size="md" id="limits">
                   Limits
                 </Heading>
-                <Button variant="outline" onClick={() => onOpenPricingDialog()}>
-                  <FaArrowUp />
-                  Increase Limits
-                </Button>
+                {!workspaceId && (
+                  <Button variant="outline" onClick={() => onOpenPricingDialog()}>
+                    <FaArrowUp />
+                    Increase Limits
+                  </Button>
+                )}
               </HStack>
               <HStack separator={<Separator orientation="vertical" />}>
                 <Stack flex={1}>
                   <Heading as="h3" size="sm" fontWeight="semibold">
                     Feed Limit
                   </Heading>
-                  <Text
-                    hidden={!userFeedsResults || !discordUserMe}
-                    color={isAtFeedLimit ? "text.error" : undefined}
-                  >
-                    {userFeedsResults?.total}/{discordUserMe?.maxUserFeeds}
-                  </Text>
-                  <Spinner hidden={!!userFeedsResults && !!discordUserMe} />
+                  {feedCount !== undefined && feedLimit !== undefined ? (
+                    <Text color={feedCount >= feedLimit ? "text.error" : undefined}>
+                      {feedCount}/{feedLimit}
+                    </Text>
+                  ) : (
+                    <Spinner />
+                  )}
                 </Stack>
                 <Stack flex={1}>
                   <Heading as="h3" size="sm" fontWeight="semibold">
                     Daily Article Limit Per Feed
                   </Heading>
-                  <Text>
-                    {userMe && userMe.result.subscription.product.key !== ProductKey.Free && 1000}
-                    {userMe && userMe.result.subscription.product.key === ProductKey.Free && 50}
-                    {!userMe && <Spinner />}
-                  </Text>
+                  {dailyArticleLimit === undefined ? <Spinner /> : <Text>{dailyArticleLimit}</Text>}
                 </Stack>
               </HStack>
             </Stack>
@@ -770,27 +768,6 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
               <SourceFeedSelector />
             </Box>
           </Stack>
-          {error === "WILL_EXCEED_LIMIT" && (
-            <Alert.Root status="error">
-              <Alert.Indicator />
-              <Stack>
-                <Alert.Title>
-                  You can only add {remainingFeedsAllowed} more feeds with your current limits. You
-                  are attempting to add {urls?.length || 0} feeds.
-                </Alert.Title>
-                <Alert.Description>
-                  <Text>
-                    You can increase your limits by choosing to support MonitoRSS&apos;s open-source
-                    development and upgrading your plan.
-                  </Text>
-                  <Button mt={2} onClick={() => onOpenPricingDialog()}>
-                    <FaArrowUp />
-                    Upgrade Plan
-                  </Button>
-                </Alert.Description>
-              </Stack>
-            </Alert.Root>
-          )}
           {deduplicateError && (
             <Alert.Root status="error">
               <Alert.Indicator />

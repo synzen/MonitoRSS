@@ -28,6 +28,7 @@ interface WorkspaceDetailResult {
   result: {
     id: string;
     maxFeeds: number;
+    maxDailyArticles: number;
     subscription: { productKey: string; status: string } | null;
   };
 }
@@ -196,6 +197,7 @@ describe(
       );
 
       assert.strictEqual(detail.result.maxFeeds, 70);
+      assert.strictEqual(detail.result.maxDailyArticles, 1000);
     });
 
     it("honors a Tier 2 add-on allowance", async () => {
