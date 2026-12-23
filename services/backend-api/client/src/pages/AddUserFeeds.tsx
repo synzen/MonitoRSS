@@ -39,7 +39,13 @@ import { Panel } from "@/components/Panel";
 import { PrimaryActionButton } from "@/components/PrimaryActionButton";
 import { AutoResizeTextarea } from "../components/AutoResizeTextarea";
 import { pages, ProductKey } from "../constants";
-import { ensureUrlScheme, useCreateUserFeed, useUserFeeds, useFeedScope } from "../features/feed";
+import {
+  ensureUrlScheme,
+  useCreateUserFeed,
+  useFeedCapacity,
+  useFeedScope,
+  useUserFeeds,
+} from "../features/feed";
 import { useScopeCrumbLabel } from "../contexts/ScopeLabelContext";
 import { useCreateUserFeedUrlValidation } from "../features/feed/hooks/useCreateUserFeedUrlValidation";
 import { useDiscordUserMe, useUserMe } from "../features/discordUser";
@@ -487,12 +493,15 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
     status: deduplicateStatus,
   } = useCreateUserFeedDeduplicatedUrls();
   const navigate = useNavigate();
-  const { workspaceId, workspaceSlug, maxFeeds, maxDailyArticles } = useFeedScope();
+  const { workspaceId, workspaceSlug, maxDailyArticles } = useFeedScope();
   const scope = workspaceSlug ? { workspaceSlug } : undefined;
   const scopeCrumbLabel = useScopeCrumbLabel();
 
   const feedCount = isPreviousData ? undefined : userFeedsResults?.total;
-  const feedLimit = workspaceId ? maxFeeds : discordUserMe?.maxUserFeeds;
+  const { maxFeeds: feedLimit, isAtLimit } = useFeedCapacity({
+    feedCount,
+    personalMaxFeeds: discordUserMe?.maxUserFeeds,
+  });
   const dailyArticleLimit = workspaceId
     ? maxDailyArticles
     : userMe && (userMe.result.subscription.product.key === ProductKey.Free ? 50 : 1000);
@@ -600,7 +609,7 @@ const AddFormView = ({ onSubmitted }: { onSubmitted: (urls: string[]) => void })
                     Feed Limit
                   </Heading>
                   {feedCount !== undefined && feedLimit !== undefined ? (
-                    <Text color={feedCount >= feedLimit ? "text.error" : undefined}>
+                    <Text color={isAtLimit ? "text.error" : undefined}>
                       {feedCount}/{feedLimit}
                     </Text>
                   ) : (

@@ -6,7 +6,7 @@ import { GetArticlesResponseRequestStatus } from "../../src/services/feed-handle
 import type { IDiscordChannelConnection } from "../../src/repositories/interfaces/feed-connection.types";
 import type { FeedConnectionDisabledCode } from "../../src/repositories/shared/enums";
 import type { SessionAccessToken } from "../../src/services/discord-auth/types";
-import type { IUserFeed } from "../../src/repositories/interfaces/user-feed.types";
+import type { FeedBenefitsScope } from "../../src/services/supporters/feed-benefits-scope";
 import {
   PREMIUM_FEED_ALLOWANCES,
   FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
@@ -129,10 +129,8 @@ export function createMockSupportersService(
       options.defaultSupporterRefreshRateSeconds ?? 120,
     getBenefitsOfDiscordUser: async () => personalBenefits,
     getWorkspaceBenefits: async () => workspaceBenefits,
-    resolveFeedBenefits: async (
-      feed: Pick<IUserFeed, "workspaceId" | "user">,
-    ) =>
-      feed.workspaceId
+    resolveFeedBenefits: async (scope: FeedBenefitsScope) =>
+      scope.scope === "workspace"
         ? {
             ...workspaceBenefits,
             allowCustomPlaceholders: true,

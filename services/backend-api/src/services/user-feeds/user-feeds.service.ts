@@ -1,6 +1,7 @@
 import { resolvePremiumLookupBudget } from "../../features/user-feeds/premium-lookup-policy";
 import { randomUUID } from "crypto";
 import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
+import { getFeedBenefitsScope } from "../supporters/feed-benefits-scope";
 import type { IUser } from "../../repositories/interfaces/user.types";
 import {
   UserExternalCredentialStatus,
@@ -363,10 +364,9 @@ export class UserFeedsService {
     const myWorkspaceIds = workspaceId ? [workspaceId] : [];
 
     const [feedBenefits, sourceFeedToCopyFrom] = await Promise.all([
-      this.deps.supportersService.resolveFeedBenefits({
-        workspaceId,
-        user: { discordUserId },
-      }),
+      this.deps.supportersService.resolveFeedBenefits(
+        getFeedBenefitsScope(workspaceId, discordUserId),
+      ),
       sourceFeedId
         ? this.deps.userFeedRepository.findByIdAndOwnership(
             sourceFeedId,
@@ -585,10 +585,12 @@ export class UserFeedsService {
       premiumFeedAllowance: destinationPremiumFeedAllowance,
       premiumFeedRefreshRateFloorSeconds:
         destinationPremiumFeedRefreshRateFloorSeconds,
-    } = await this.deps.supportersService.resolveFeedBenefits({
-      workspaceId: destinationWorkspaceId,
-      user: { discordUserId: sourceFeed.user.discordUserId },
-    });
+    } = await this.deps.supportersService.resolveFeedBenefits(
+      getFeedBenefitsScope(
+        destinationWorkspaceId,
+        sourceFeed.user.discordUserId,
+      ),
+    );
 
     if (destinationWorkspaceId && dormant) {
       throw new WorkspaceNotSubscribedException(
@@ -881,10 +883,9 @@ export class UserFeedsService {
             async ([scopeKey, scope]) =>
               [
                 scopeKey,
-                await this.deps.supportersService.resolveFeedBenefits({
-                  workspaceId: scope.workspaceId,
-                  user: { discordUserId: scope.discordUserId },
-                }),
+                await this.deps.supportersService.resolveFeedBenefits(
+                  getFeedBenefitsScope(scope.workspaceId, scope.discordUserId),
+                ),
               ] as const,
           ),
         ),
@@ -1078,6 +1079,10 @@ export class UserFeedsService {
       throw new Error(`Feed ${id} not found while updating feed`);
     }
 
+    const benefitsScope = getFeedBenefitsScope(
+      feed.workspaceId,
+      feed.user.discordUserId,
+    );
     const user =
       existingUser ??
       (await this.deps.usersService.getOrCreateUserByDiscordId(
@@ -1111,7 +1116,7 @@ export class UserFeedsService {
         await Promise.all([
           this.deps.feedCredentialsService.resolveCredentialSource(feed, user),
           this.resolveInputUrl(updates.url),
-          this.deps.supportersService.resolveFeedBenefits(feed),
+          this.deps.supportersService.resolveFeedBenefits(benefitsScope),
         ]);
       feedBenefits = urlChangeBenefits;
 
@@ -1223,7 +1228,7 @@ export class UserFeedsService {
     if (updates.disabledCode !== undefined) {
       if (!feedBenefits) {
         feedBenefits =
-          await this.deps.supportersService.resolveFeedBenefits(feed);
+          await this.deps.supportersService.resolveFeedBenefits(benefitsScope);
       }
 
       if (
@@ -1292,7 +1297,7 @@ export class UserFeedsService {
     if (updates.userRefreshRateSeconds !== undefined) {
       if (!feedBenefits) {
         feedBenefits =
-          await this.deps.supportersService.resolveFeedBenefits(feed);
+          await this.deps.supportersService.resolveFeedBenefits(benefitsScope);
       }
 
       const { refreshRateSeconds: fastestPossibleRate } = feedBenefits;
@@ -1384,7 +1389,7 @@ export class UserFeedsService {
     ) {
       if (!feedBenefits) {
         feedBenefits =
-          await this.deps.supportersService.resolveFeedBenefits(feed);
+          await this.deps.supportersService.resolveFeedBenefits(benefitsScope);
       }
 
       platformUrls ??= await this.classifyPlatformUrls([premiumRateUrl]);
@@ -1551,7 +1556,9 @@ export class UserFeedsService {
       MANUALLY_RETRYABLE_DISABLED_CODES.includes(feed.disabledCode)
     ) {
       const { maxFeeds, dormant } =
-        await this.deps.supportersService.resolveFeedBenefits(feed);
+        await this.deps.supportersService.resolveFeedBenefits(
+          getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
+        );
 
       if (feed.workspaceId) {
         if (dormant) {
@@ -1728,7 +1735,9 @@ export class UserFeedsService {
   }
   async getFeedDailyLimit(feed: IUserFeed) {
     const { articleRateLimits } =
-      await this.deps.supportersService.resolveFeedBenefits(feed);
+      await this.deps.supportersService.resolveFeedBenefits(
+        getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
+      );
 
     const dailyLimit = articleRateLimits.find(
       (limit) => limit.timeWindowSeconds === 86400,
@@ -1990,10 +1999,9 @@ export class UserFeedsService {
         user,
       ),
       this.resolveInputUrl(url),
-      this.deps.supportersService.resolveFeedBenefits({
-        workspaceId,
-        user: { discordUserId },
-      }),
+      this.deps.supportersService.resolveFeedBenefits(
+        getFeedBenefitsScope(workspaceId, discordUserId),
+      ),
     ]);
 
     const lookupDetails =
@@ -2462,7 +2470,9 @@ export class UserFeedsService {
         this.deps.usersService.getOrCreateUserByDiscordId(
           feed.user.discordUserId,
         ),
-      this.deps.supportersService.resolveFeedBenefits(feed),
+      this.deps.supportersService.resolveFeedBenefits(
+        getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
+      ),
     ]);
     const { maxDailyArticles } = previewBenefits;
 

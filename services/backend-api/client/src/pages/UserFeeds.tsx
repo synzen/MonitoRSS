@@ -39,6 +39,7 @@ import {
   UserFeedsTable,
   useUserFeedManagementInvitesCount,
   useUserFeeds,
+  useFeedCapacity,
   useFeedScope,
   useRetryFailedFeeds,
 } from "../features/feed";
@@ -94,13 +95,8 @@ const UserFeedsInner: React.FC = () => {
   const { t } = useTranslation();
   const { state } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const {
-    workspaceId,
-    workspaceSlug,
-    workspaceDormant,
-    maxFeeds: workspaceMaxFeeds,
-    redditConnection,
-  } = useFeedScope();
+  const { workspaceId, workspaceSlug, workspaceDormant, redditConnection } =
+    useFeedScope();
   const scope = useMemo(() => (workspaceSlug ? { workspaceSlug } : undefined), [workspaceSlug]);
   const currentWorkspace = useCurrentWorkspace();
   const { data: userMeData } = useUserMe();
@@ -203,10 +199,11 @@ const UserFeedsInner: React.FC = () => {
   const previousFailedFeedsAnnouncementRef = useRef<string | undefined>(undefined);
 
   const totalFeedCount = userFeedsResults?.total;
-  const remainingWorkspaceFeedCapacity =
-    workspaceMaxFeeds === undefined || totalFeedCount === undefined
-      ? 0
-      : Math.max(0, workspaceMaxFeeds - totalFeedCount);
+  const { maxFeeds, remainingFeeds, isAtLimit } = useFeedCapacity({
+    feedCount: userFeedsResultsAreStale ? undefined : totalFeedCount,
+    personalMaxFeeds: discordUserMe?.maxUserFeeds,
+  });
+  const remainingWorkspaceFeedCapacity = remainingFeeds ?? 0;
   const feedsWithoutConnections = userFeedsResults?.feedsWithoutConnections ?? 0;
   const [setupDismissed, setSetupDismissed] = useState(false);
   const hadUnconfiguredFeeds = useRef(false);
@@ -342,16 +339,6 @@ const UserFeedsInner: React.FC = () => {
   const { justConverted: showConvertedBanner, clearConverted: dismissConvertedBanner } =
     useJustConvertedWorkspace();
 
-  // The feed limit is scope-specific: in workspace scope the cap is the
-  // workspace's (subscription-derived), in personal scope it's the user's. Using
-  // the personal maxUserFeeds in workspace scope wrongly gated feed discovery on
-  // the owner's personal limit, showing "Limit reached" despite workspace headroom.
-  const scopedMaxFeeds = workspaceId ? workspaceMaxFeeds : discordUserMe?.maxUserFeeds;
-  const isAtLimit = !!(
-    userFeedsResults &&
-    scopedMaxFeeds !== undefined &&
-    userFeedsResults.total >= scopedMaxFeeds
-  );
 
   const addedFeedKeys = useMemo(
     () =>
@@ -454,9 +441,7 @@ const UserFeedsInner: React.FC = () => {
             limitAlertShownRef.current = true;
             createInfoAlert({
               title: "Feed limit reached",
-              description: `You've used all ${
-                discordUserMe?.maxUserFeeds ?? ""
-              } of your available feeds.`,
+              description: `You've used all ${maxFeeds ?? ""} of your available feeds.`,
             });
           }
         } else {
@@ -471,7 +456,7 @@ const UserFeedsInner: React.FC = () => {
         }
       }
     },
-    [createUserFeed, createInfoAlert, discordUserMe?.maxUserFeeds, scope],
+    [createUserFeed, createInfoAlert, maxFeeds, scope],
   );
 
   const handleCuratedFeedRemove = useCallback(
