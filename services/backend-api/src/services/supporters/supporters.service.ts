@@ -30,6 +30,7 @@ import type {
 } from "./types";
 import type { GuildSubscriptionFormatted } from "../guild-subscriptions/types";
 import logger from "../../infra/logger";
+import type { FeedBenefitsScope } from "./feed-benefits-scope";
 import {
   isBillingEnabled,
   FREE_PERSONAL_PREMIUM_FEED_REFRESH_RATE_SECONDS,
@@ -585,12 +586,9 @@ export class SupportersService {
     };
   }
 
-  async resolveFeedBenefits(feed: {
-    workspaceId?: string;
-    user: { discordUserId: string };
-  }): Promise<FeedBenefits> {
-    if (feed.workspaceId) {
-      const benefits = await this.getWorkspaceBenefits(feed.workspaceId);
+  async resolveFeedBenefits(scope: FeedBenefitsScope): Promise<FeedBenefits> {
+    if (scope.scope === "workspace") {
+      const benefits = await this.getWorkspaceBenefits(scope.workspaceId);
 
       return {
         ...benefits,
@@ -606,9 +604,7 @@ export class SupportersService {
       };
     }
 
-    const benefits = await this.getBenefitsOfDiscordUser(
-      feed.user.discordUserId,
-    );
+    const benefits = await this.getBenefitsOfDiscordUser(scope.discordUserId);
 
     return {
       isSupporter: benefits.isSupporter,

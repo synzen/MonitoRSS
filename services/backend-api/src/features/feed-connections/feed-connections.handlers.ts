@@ -9,6 +9,7 @@ import {
 import { CannotEnableAutoDisabledConnection } from "../../shared/exceptions/feed-connections.exceptions";
 import type { IFeedEmbed } from "../../repositories/interfaces/feed-embed.types";
 import type { IDiscordChannelConnection } from "../../repositories/interfaces/feed-connection.types";
+import { getFeedBenefitsScope } from "../../services/supporters/feed-benefits-scope";
 import { convertToFlatDiscordEmbeds } from "../../shared/utils/convert-to-flat-discord-embeds";
 import { convertToNestedDiscordEmbed } from "../../shared/utils/convert-to-nested-discord-embed";
 import type {
@@ -570,11 +571,10 @@ export async function updateDiscordChannelConnectionHandler(
       connectionId,
       {
         accessToken: accessToken.access_token,
-        feed: {
-          user: feed.user,
-          connections: feed.connections,
-          workspaceId: feed.workspaceId,
-        },
+        benefitsScope: getFeedBenefitsScope(
+          feed.workspaceId,
+          feed.user.discordUserId,
+        ),
         oldConnection: connection,
         updates: {
           name: body.name,

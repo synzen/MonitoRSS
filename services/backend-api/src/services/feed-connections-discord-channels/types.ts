@@ -20,6 +20,7 @@ import type { FeedConnectionDisabledCode } from "../../repositories/shared/enums
 import type { FeedsService } from "../feeds/feeds.service";
 import type { FeedHandlerService } from "../feed-handler/feed-handler.service";
 import type { SupportersService } from "../supporters/supporters.service";
+import type { FeedBenefitsScope } from "../supporters/feed-benefits-scope";
 import type { DiscordWebhooksService } from "../discord-webhooks/discord-webhooks.service";
 import type { DiscordApiService } from "../discord-api/discord-api.service";
 import type { DiscordAuthService } from "../discord-auth/discord-auth.service";
@@ -113,11 +114,7 @@ export interface ICustomRateLimitInput {
 
 export interface UpdateDiscordChannelConnectionInput {
   accessToken: string;
-  feed: {
-    user: { discordUserId: string };
-    connections: IUserFeed["connections"];
-    workspaceId?: string;
-  };
+  benefitsScope: FeedBenefitsScope;
   oldConnection: IDiscordChannelConnection;
   updates: {
     filters?: IFilters | null;

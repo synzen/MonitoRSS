@@ -1,4 +1,5 @@
 export * from "./useArticleDailyLimit";
+export * from "./useFeedCapacity";
 export * from "./useUserFeeds";
 export * from "./useUserFeed";
 export * from "./useCreateUserFeed";

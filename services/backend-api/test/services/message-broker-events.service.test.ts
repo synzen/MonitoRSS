@@ -301,7 +301,7 @@ describe("MessageBrokerEventsService", { concurrency: true }, () => {
       );
       assert.deepStrictEqual(
         ctx.supportersService.resolveFeedBenefits.mock.calls[0]?.arguments,
-        [mockFeed],
+        [{ scope: "personal", discordUserId: "user-123" }],
       );
     });
 

@@ -19,6 +19,7 @@ import {
 } from "../../repositories/shared/enums";
 import { FeedFetcherFetchStatus } from "../feed-fetcher-api/types";
 import type { SupportersService } from "../supporters/supporters.service";
+import { getFeedBenefitsScope } from "../supporters/feed-benefits-scope";
 import type { NotificationsService } from "../notifications/notifications.service";
 import { ArticleRejectCode } from "../../shared/enums/article-reject-code";
 import { FeedRejectCode } from "../../shared/enums/feed-reject-code";
@@ -539,8 +540,9 @@ export class MessageBrokerEventsService {
     let allowExternalProperties = false;
 
     if (hasCustomPlaceholders || hasExternalProperties) {
-      const benefits =
-        await this.deps.supportersService.resolveFeedBenefits(userFeed);
+      const benefits = await this.deps.supportersService.resolveFeedBenefits(
+        getFeedBenefitsScope(userFeed.workspaceId, userFeed.user.discordUserId),
+      );
 
       allowCustomPlaceholders = benefits.allowCustomPlaceholders;
       allowExternalProperties = benefits.allowExternalProperties;

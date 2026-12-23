@@ -23,6 +23,7 @@ import { castDiscordEmbedsForMedium } from "../../shared/utils/cast-discord-embe
 import { castDiscordComponentRowsForMedium } from "../../shared/utils/cast-discord-component-rows-for-medium";
 import type { IDiscordChannelConnection } from "../../repositories/interfaces/feed-connection.types";
 import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
+import { getFeedBenefitsScope } from "../supporters/feed-benefits-scope";
 import { DiscordAPIError } from "../../shared/exceptions/discord-api.error";
 import {
   MissingDiscordChannelException,
@@ -92,8 +93,9 @@ export class FeedConnectionsDiscordChannelsService {
         parentChannelId: parentChannel?.id,
       };
     } else if (inputWebhook?.id || applicationWebhook?.channelId) {
-      const benefits =
-        await this.deps.supportersService.resolveFeedBenefits(feed);
+      const benefits = await this.deps.supportersService.resolveFeedBenefits(
+        getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
+      );
 
       if (!benefits.allowWebhooks) {
         throw new InsufficientSupporterLevelException(
@@ -261,7 +263,7 @@ export class FeedConnectionsDiscordChannelsService {
     connectionId: string,
     {
       accessToken,
-      feed,
+      benefitsScope,
       oldConnection,
       updates,
     }: UpdateDiscordChannelConnectionInput,
@@ -331,7 +333,7 @@ export class FeedConnectionsDiscordChannelsService {
         updates.details.webhook?.iconUrl ||
         updates.details.applicationWebhook?.iconUrl;
       const benefits =
-        await this.deps.supportersService.resolveFeedBenefits(feed);
+        await this.deps.supportersService.resolveFeedBenefits(benefitsScope);
 
       if (!benefits.allowWebhooks) {
         throw new InsufficientSupporterLevelException(
@@ -941,7 +943,9 @@ export class FeedConnectionsDiscordChannelsService {
 
     if (hasPremiumFeatures) {
       const { allowCustomPlaceholders, allowExternalProperties } =
-        await this.deps.supportersService.resolveFeedBenefits(userFeed);
+        await this.deps.supportersService.resolveFeedBenefits(
+          getFeedBenefitsScope(userFeed.workspaceId, userFeed.user.discordUserId),
+        );
 
       if (!allowCustomPlaceholders) {
         useCustomPlaceholders = [];
