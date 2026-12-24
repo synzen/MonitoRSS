@@ -20,6 +20,30 @@ import {
 
 const API_KEY = process.env.USER_FEEDS_FEED_REQUESTS_API_KEY || "";
 
+interface FeedFetchContext {
+  lookupDetails?: FeedRequestLookupDetails | null;
+  usePlatformProvider?: boolean;
+  requestBudget?: RequestBudget;
+}
+
+interface FeedFetchOptions extends FeedFetchContext {
+  serviceHost: string;
+  executeFetch?: boolean;
+  executeFetchIfNotInCache?: boolean;
+  executeFetchIfStale?: boolean;
+  stalenessThresholdSeconds?: number;
+  retries?: number;
+  hashToCompare?: string;
+}
+
+function getFetchContext(options: FeedFetchOptions): FeedFetchContext {
+  return {
+    lookupDetails: options.lookupDetails,
+    usePlatformProvider: options.usePlatformProvider,
+    requestBudget: options.requestBudget,
+  };
+}
+
 function getErrorDetails(err: unknown): string {
   const parts: string[] = [];
   let current = err;
@@ -45,18 +69,7 @@ function getErrorDetails(err: unknown): string {
 
 export async function fetchFeed(
   url: string,
-  options: {
-    executeFetch?: boolean;
-    executeFetchIfNotInCache?: boolean;
-    executeFetchIfStale?: boolean;
-    stalenessThresholdSeconds?: number;
-    retries?: number;
-    hashToCompare?: string;
-    lookupDetails?: FeedRequestLookupDetails | null;
-    usePlatformProvider?: boolean;
-    requestBudget?: RequestBudget;
-    serviceHost: string;
-  },
+  options: FeedFetchOptions,
 ): Promise<FetchFeedResult> {
   const serviceHost = options.serviceHost;
   let response: Response;
@@ -69,9 +82,7 @@ export async function fetchFeed(
       executeFetchIfStale: options?.executeFetchIfStale ?? false,
       stalenessThresholdSeconds: options?.stalenessThresholdSeconds,
       hashToCompare: options?.hashToCompare || undefined,
-      lookupDetails: options?.lookupDetails,
-      usePlatformProvider: options?.usePlatformProvider,
-      requestBudget: options?.requestBudget,
+      ...getFetchContext(options),
     };
     response = await pRetry(
       async () =>
@@ -192,32 +203,20 @@ async function handleFetchResponse({
  */
 export async function fetchFeedForDeliveryPreview(
   url: string,
-  options: {
-    serviceHost: string;
-    stalenessThresholdSeconds?: number;
-    lookupDetails?: FeedRequestLookupDetails | null;
-    usePlatformProvider?: boolean;
-    requestBudget?: RequestBudget;
-    // These are accepted for compatibility but not used by this endpoint
-    executeFetch?: boolean;
-    executeFetchIfNotInCache?: boolean;
-    executeFetchIfStale?: boolean;
-    retries?: number;
-    hashToCompare?: string;
-  },
+  options: FeedFetchOptions,
 ): Promise<FetchFeedResult> {
   const serviceHost = options.serviceHost;
   let response: Response;
 
   try {
+    const { lookupDetails, ...context } = getFetchContext(options);
     const requestBody = {
       url,
-      lookupKey: options.lookupDetails?.key,
-      headers: options.lookupDetails?.headers,
+      lookupKey: lookupDetails?.key,
+      headers: lookupDetails?.headers,
       stalenessThresholdSeconds: options.stalenessThresholdSeconds,
       hashToCompare: options.hashToCompare,
-      usePlatformProvider: options.usePlatformProvider,
-      requestBudget: options.requestBudget,
+      ...context,
     };
 
     const endpointUrl = serviceHost.endsWith("/")

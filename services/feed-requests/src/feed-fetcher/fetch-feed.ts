@@ -75,13 +75,20 @@ function mapStatusToResponse(
   throw new Error(`Unhandled request status: ${status}`);
 }
 
-function buildFetchAndSaveOptions(data: FetchFeedInput) {
+function buildFetchAndSaveOptions(
+  data: {
+    debug?: boolean;
+    lookupDetails?: { key: string; headers?: Record<string, unknown> };
+    usePlatformProvider?: boolean;
+  },
+  headers = data.lookupDetails?.headers,
+) {
   return {
     saveResponseToObjectStorage: data.debug,
     lookupDetails: data.lookupDetails,
     source: undefined,
     usePlatformProvider: data.usePlatformProvider,
-    headers: data.lookupDetails?.headers as Record<string, string> | undefined,
+    headers: headers as Record<string, string> | undefined,
   };
 }
 
@@ -321,12 +328,18 @@ export function createFetchFeedFlow({
 
     // 3. If stale, fetch new
     if (isStale) {
-      await fetchBudgeted(data.url, data.requestBudget, {
-        lookupDetails: data.lookupKey ? { key: data.lookupKey } : undefined,
-        headers: data.headers as Record<string, string> | undefined,
-        source: undefined,
-        usePlatformProvider: data.usePlatformProvider,
-      });
+      await fetchBudgeted(
+        data.url,
+        data.requestBudget,
+        buildFetchAndSaveOptions(
+          {
+            debug: undefined,
+            lookupDetails: data.lookupKey ? { key: data.lookupKey } : undefined,
+            usePlatformProvider: data.usePlatformProvider,
+          },
+          data.headers,
+        ),
+      );
 
       // Re-fetch latest
       latestRequest =
