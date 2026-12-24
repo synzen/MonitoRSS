@@ -1,4 +1,4 @@
-import type { RequestBudget } from "../../feed-fetcher/request-budget";
+import type { RequestBudget } from "@monitorss/contracts";
 /**
  * Articles service for fetching and parsing RSS articles.
  * Matches user-feeds ArticlesService behavior.

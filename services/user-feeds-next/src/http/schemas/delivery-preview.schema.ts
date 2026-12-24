@@ -1,4 +1,4 @@
-import { requestBudgetSchema } from "../../feed-fetcher/request-budget";
+import { RequestBudgetSchema } from "@monitorss/contracts";
 /**
  * Zod schema for POST /v1/user-feeds/delivery-preview request
  * Reuses schemas from feed-v2-event.schema.ts for consistency.
@@ -61,7 +61,7 @@ const feedSchema = z.object({
   requestLookupDetails: feedV2EventRequestLookupDetails.optional().nullable(),
   refreshRateSeconds: z.number().positive().optional(),
   usePlatformProvider: z.boolean().optional(),
-  requestBudget: requestBudgetSchema.optional(),
+  requestBudget: RequestBudgetSchema.optional(),
 });
 
 /**

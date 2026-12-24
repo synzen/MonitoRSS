@@ -1,4 +1,4 @@
-import { requestBudgetSchema } from "../../feed-fetcher/request-budget";
+import { RequestBudgetSchema } from "@monitorss/contracts";
 /**
  * Zod schema for GET /v1/user-feeds/get-articles request
  * Matches user-feeds GetUserFeedArticlesInputDto
@@ -127,7 +127,7 @@ export const getArticlesInputSchema = z.object({
   findRssFromHtml: z.boolean().optional(),
   executeFetch: z.boolean().optional(),
   usePlatformProvider: z.boolean().optional(),
-  requestBudget: requestBudgetSchema.optional(),
+  requestBudget: RequestBudgetSchema.optional(),
   requestLookupDetails: lookupDetailsSchema.optional().nullable(),
   executeFetchIfStale: z.boolean().optional(),
   /** Include raw HTML in NO_SELECTOR_MATCH errors for troubleshooting (preview mode only) */

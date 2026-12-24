@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const requestBudgetSchema = z.discriminatedUnion("mode", [
+export const RequestBudgetSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("unlimited") }),
   z.object({
     mode: z.literal("limited"),
@@ -16,4 +16,5 @@ export const requestBudgetSchema = z.discriminatedUnion("mode", [
       .max(8),
   }),
 ]);
-export type RequestBudget = z.infer<typeof requestBudgetSchema>;
+
+export type RequestBudget = z.infer<typeof RequestBudgetSchema>;

@@ -1,4 +1,4 @@
-import type { RequestBudget } from "../feed-fetcher/request-budget";
+import type { RequestBudget } from "@monitorss/contracts";
 /**
  * Shared feed processing logic used by both the production feed event handler
  * and the diagnostic API. This ensures consistent behavior between both paths.

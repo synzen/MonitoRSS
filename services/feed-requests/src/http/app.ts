@@ -10,6 +10,7 @@ import compress from '@fastify/compress';
 import dayjs from 'dayjs';
 import qs from 'qs';
 import { z } from 'zod';
+import type { RequestBudget } from '@monitorss/contracts';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from '../feed-fetcher/feed-fetcher';
 import {
@@ -23,7 +24,6 @@ import { RequestStatus } from '../feed-fetcher/types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
 import type { HostRateLimiterService } from '../host-rate-limiter/host-rate-limiter';
 import calculateResponseFreshnessLifetime from '../feed-fetcher/calculate-response-freshness-lifetime';
-import type { RequestBudget } from '../feed-fetcher/schemas';
 
 // Reproduces the three log records the pre-migration AllExceptionsFilter
 // emitted for every HttpException (guard 403s, not-found, validation 400s);

@@ -55,6 +55,10 @@ packages/contracts/
 6. **Producers MUST validate** with `Schema.parse(payload)` before publish — fail loud on producer-side misshape.
 7. **Consumers MUST `safeParse`** incoming messages and log + skip/DLQ on validation failure — fail loud on producer-side drift.
 
+### Shared HTTP request fields
+
+Place HTTP schemas used by multiple services under `src/http/`. The request-budget schema defines the wire shape used by `backend-api`, `user-feeds-next`, and `feed-requests`. Services own their endpoint schemas, tier policy, and budget enforcement.
+
 ### Zod is exported, not wrapped
 
 The package exports Zod schemas (`z.object({...})`) directly rather than wrapping them in package-owned parser functions. The leak is acknowledged:
@@ -103,7 +107,6 @@ Cadence is expected to be low (a handful of new events over the foreseeable road
 1. **Permissive schemas need tightening.** Five of the 11 event schemas use `z.record(z.unknown())` because the current consumer code parses payloads as `any`. Each is marked with a `TODO`. As those producers or consumers get touched, the schemas should be pinned.
 2. **`FeedDeliverArticlesSchema`** is the most coupled event and has the most freeform escape hatches. The `userFeed` field is `z.record(z.string(), z.unknown())` because `IUserFeed` has 30+ fields; tightening it would be a substantial Zod-translation exercise. Plan to tighten this when a future enrichment worker or other pipeline addition needs to subscribe to a related event.
 3. **The `parseMessageBody` helper** in `services/backend-api/src/infra/rabbitmq.ts` and the equivalent in `user-feeds-next` still hand JSON to consumers as `unknown`. Consumers should adopt the pattern of `safeParse`-at-entry — that's a follow-up cleanup, not part of this ADR.
-4. **HTTP contracts are not in this package** yet. The scope is intentionally limited to RabbitMQ events for now. Adding an `http/` folder for REST schemas is a reasonable extension when there's demonstrated value in pinning request/response shapes across the HTTP boundary.
 
 ## See also
 

@@ -1,4 +1,4 @@
-import type { RequestBudget } from "../../shared/types/request-budget";
+import type { RequestBudget } from "@monitorss/contracts";
 import type { FeedRequestLookupDetails } from "../../shared/types/feed-request-lookup-details.type";
 
 export enum TestDeliveryStatus {

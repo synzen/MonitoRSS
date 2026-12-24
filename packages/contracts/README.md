@@ -1,6 +1,6 @@
 # @monitorss/contracts
 
-Single source of truth for RabbitMQ event names and payload schemas across all MonitoRSS services.
+Single source of truth for RabbitMQ event names, event payload schemas, and shared HTTP schemas across MonitoRSS services.
 
 See [`docs/adr/007-packages-contracts.md`](../../docs/adr/007-packages-contracts.md) for the reasoning and conventions.
 
@@ -36,6 +36,7 @@ connection.createConsumer(
 ## Conventions
 
 - **One file per event** under `src/events/`.
+- **Shared HTTP request fields** live under `src/http/`. Compose `RequestBudgetSchema` into endpoint schemas that accept an interactive fetch budget.
 - **Strict outer structure, freeform inner where unavoidable.** Top-level event keys are pinned; deeply nested Discord-specific shapes (embeds, components) use `z.record(z.unknown())` until they're worth tightening.
 - **TODO comments** mark schemas that are currently permissive because the current consumer-side parsing is loose (`as any`). Tighten those when you touch the producer or consumer.
 - **Never declare a queue name as a string literal** in a service. Import the enum from here.

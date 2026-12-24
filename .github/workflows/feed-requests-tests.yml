@@ -5,17 +5,28 @@ on:
     branches: [main]
     paths:
       - "services/feed-requests/**"
+      - "services/user-feeds-next/src/feed-fetcher/**"
+      - "services/user-feeds-next/package*.json"
       - "packages/contracts/**"
+      - "packages/logger/**"
+      - "package*.json"
+      - "tests/contracts/feed-fetch.test.ts"
       - ".github/workflows/feed-requests-tests.yml"
   pull_request:
     branches: [main]
     paths:
       - "services/feed-requests/**"
+      - "services/user-feeds-next/src/feed-fetcher/**"
+      - "services/user-feeds-next/package*.json"
       - "packages/contracts/**"
+      - "packages/logger/**"
+      - "package*.json"
+      - "tests/contracts/feed-fetch.test.ts"
       - ".github/workflows/feed-requests-tests.yml"
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   test:
@@ -24,6 +35,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Detect changes that need the Docker suite
+        uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3.0.4
+        id: changes
+        with:
+          base: ${{ github.ref }}
+          filters: |
+            docker_suite:
+              - "services/feed-requests/**"
+              - "packages/contracts/**"
+              - ".github/workflows/feed-requests-tests.yml"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install workspaces for the HTTP contract test
+        run: >-
+          npm ci
+          --workspace=packages/contracts
+          --workspace=packages/logger
+          --workspace=services/feed-requests
+          --workspace=services/user-feeds-next
+
+      - name: Run the feed HTTP contract test
+        run: node --import tsx --test tests/contracts/feed-fetch.test.ts
+
       - name: Run feed-requests tests
+        if: steps.changes.outputs.docker_suite == 'true'
         working-directory: services/feed-requests
         run: bash test.sh

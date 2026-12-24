@@ -1,4 +1,4 @@
-import type { RequestBudget } from "./request-budget";
+import type { RequestBudget } from "@monitorss/contracts";
 import pRetry from "p-retry";
 import {
   FeedRequestBadStatusCodeException,

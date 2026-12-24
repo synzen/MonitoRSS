@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { CacheClient } from './cache-storage';
-import type { RequestBudget } from '../feed-fetcher/schemas';
+import type { RequestBudget } from '@monitorss/contracts';
 
 const reserveScript = `
 local now = tonumber(ARGV[1])
@@ -40,8 +40,11 @@ export function createRequestBudgetLimiter(client: CacheClient) {
           ]),
         ],
       });
-      if (typeof retryAfterSeconds !== 'number')
+
+      if (typeof retryAfterSeconds !== 'number') {
         throw new Error('Invalid request budget response');
+      }
+
       return { retryAfterSeconds };
     },
   };

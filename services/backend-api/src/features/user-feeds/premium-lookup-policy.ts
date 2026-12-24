@@ -1,4 +1,4 @@
-import type { RequestBudget } from "../../shared/types/request-budget";
+import type { RequestBudget } from "@monitorss/contracts";
 
 const limits = {
   free: { daily: 10, burst: 3 },

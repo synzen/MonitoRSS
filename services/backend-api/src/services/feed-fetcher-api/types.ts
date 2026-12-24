@@ -1,4 +1,4 @@
-import type { RequestBudget } from "../../shared/types/request-budget";
+import type { RequestBudget } from "@monitorss/contracts";
 export interface FeedFetchOptions {
   requestBudget?: RequestBudget;
   getCachedResponse?: boolean;

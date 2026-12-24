@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import { createHash } from 'node:crypto';
+import type { RequestBudget } from '@monitorss/contracts';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from './feed-fetcher';
 import type {
@@ -9,7 +10,6 @@ import type {
 } from './schemas';
 import { RequestStatus } from './types';
 import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
-import type { RequestBudget } from '../feed-fetcher/schemas';
 
 const HTTP_STATUS_NOT_MODIFIED = 304;
 

@@ -1,4 +1,5 @@
 export { MessageBrokerQueue } from "./queues";
+export { RequestBudgetSchema, type RequestBudget } from "./http/request-budget";
 
 export {
   UrlFetchBatchSchema,
