@@ -337,6 +337,27 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
   );
 
   app.post(
+    '/v1/feed-requests/external-content',
+    { preHandler: requireApiKey },
+    async (request, reply) => {
+      const parsed = parseWithMessages(fetchFeedInputSchema, request.body);
+
+      if (!parsed.success) {
+        return reply.code(400).send({
+          statusCode: 400,
+          message: parsed.messages,
+          error: 'Bad Request',
+        });
+      }
+
+      return fetchFeedFlow.fetchFeed({
+        ...parsed.data,
+        requirePublicAddress: true,
+      });
+    },
+  );
+
+  app.post(
     '/v1/feed-requests/delivery-preview',
     {
       preHandler: requireApiKey,

@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import { createHash, randomUUID } from 'crypto';
 import iconv from 'iconv-lite';
 import { request, interceptors, getGlobalDispatcher } from 'undici';
+import { assertPublicUrl, publicAddressDispatcher } from './public-address';
 import type { ObjectFileStorageService } from '../object-file-storage/object-file-storage';
 import type { CacheStorageService } from '../cache-storage/cache-storage';
 import { resolveUserAgentForUrl } from './user-agent';
@@ -124,6 +125,7 @@ const convertFetchOptionsForHashKey = (options: FetchOptions) => {
 };
 
 interface FetchOptions {
+  requirePublicAddress?: boolean;
   headers?: Record<string, string>;
   proxyUri?: string;
   // POST support for platform provider adapters reaching vendor APIs.
@@ -178,6 +180,7 @@ export interface FeedFetcherService {
       source: RequestSource | undefined;
       usePlatformProvider?: boolean;
       beforePlatformFetch?: () => Promise<void>;
+      requirePublicAddress?: boolean;
     },
   ): Promise<{
     request: PartitionedRequestInsert;
@@ -319,6 +322,7 @@ export function createFeedFetcherService({
         explicitUserAgent || resolveUserAgentForUrl(url, defaultUserAgent);
 
       const fetchOptions: FetchOptions = {
+        requirePublicAddress: options?.requirePublicAddress,
         headers: {
           'user-agent': resolvedUserAgent,
           accept: resolveAcceptHeaderForUrl(url),
@@ -374,6 +378,7 @@ export function createFeedFetcherService({
           }
         })();
         const platformRoute =
+          !options?.requirePublicAddress &&
           matchedPlatformRoute &&
           (options?.usePlatformProvider ||
             matchedPlatformRoute.identity.platform === 'reddit')
@@ -706,15 +711,49 @@ export function createFeedFetcherService({
         });
       }
 
-      const r = await request(url, {
+      const requestOptions = {
         headers: useOptions.headers,
         method: options?.method,
         body: options?.body,
         signal: useOptions.signal,
-        dispatcher: getGlobalDispatcher().compose(
-          interceptors.redirect({ maxRedirections: 10 }),
-        ),
-      }).finally(() => clearTimeout(timer));
+      };
+      let r: Awaited<ReturnType<typeof request>>;
+
+      try {
+        if (options?.requirePublicAddress) {
+          let current = new URL(url);
+
+          for (let redirects = 0; ; redirects++) {
+            assertPublicUrl(current);
+            r = await request(current, {
+              ...requestOptions,
+              dispatcher: publicAddressDispatcher,
+            });
+
+            if (![301, 302, 303, 307, 308].includes(r.statusCode)) {
+              break;
+            }
+
+            const location = r.headers.location;
+            await r.body.dump();
+
+            if (typeof location !== 'string' || redirects >= 10) {
+              throw new Error('Invalid redirect');
+            }
+
+            current = new URL(location, current);
+          }
+        } else {
+          r = await request(url, {
+            ...requestOptions,
+            dispatcher: getGlobalDispatcher().compose(
+              interceptors.redirect({ maxRedirections: 10 }),
+            ),
+          });
+        }
+      } finally {
+        clearTimeout(timer);
+      }
 
       const contentTypes =
         typeof r.headers['content-type'] === 'string'

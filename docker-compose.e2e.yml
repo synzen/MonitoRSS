@@ -186,6 +186,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
+      external-content-fixture:
+        condition: service_started
       feed-requests-postgres-db:
         condition: service_healthy
       rabbitmq-broker:
@@ -213,6 +215,21 @@ services:
       - PLATFORM_SOURCE_REDDIT_PROVIDER=${PLATFORM_SOURCE_REDDIT_PROVIDER:-redditofficial}
     networks:
       - e2e-default
+      - external-content-fixture
+  external-content-fixture:
+    image: node:24
+    restart: "no"
+    environment:
+      - E2E_INSTANCE=${E2E_INSTANCE:-0}
+    volumes:
+      - ./e2e/mock-external-content-server.cjs:/app/server.cjs:ro
+    command: ["node", "/app/server.cjs"]
+    networks:
+      e2e-default:
+        aliases:
+          - private-content-fixture
+      external-content-fixture:
+        ipv4_address: 11.254.${E2E_INSTANCE:-0}.2
   e2e-user-feeds-service:
     build:
       context: services/user-feeds-next
@@ -503,3 +520,10 @@ services:
 networks:
   e2e-default:
     driver: bridge
+  # Public-classified addresses let the SSRF guard run unchanged against an isolated fixture.
+  external-content-fixture:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 11.254.${E2E_INSTANCE:-0}.0/24

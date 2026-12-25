@@ -1,4 +1,5 @@
 import type { RequestBudget } from "@monitorss/contracts";
+import { fetchExternalContent } from "../../articles/parser/fetch-external-content";
 /**
  * Articles service for fetching and parsing RSS articles.
  * Matches user-feeds ArticlesService behavior.
@@ -197,14 +198,8 @@ export async function findOrFetchFeedArticles(
     externalContentErrors = await injectExternalContent(
       articles,
       options.externalFeedProperties,
-      async (articleUrl: string) => {
-        try {
-          const response = await fetch(articleUrl);
-          return { body: await response.text(), statusCode: response.status };
-        } catch {
-          return { body: null };
-        }
-      },
+      (articleUrl) =>
+        fetchExternalContent(articleUrl, options.feedRequestsServiceHost),
       { includeHtmlInErrors: options.includeHtmlInErrors },
     );
   }

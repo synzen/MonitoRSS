@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { RequestBudget } from '@monitorss/contracts';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from './feed-fetcher';
@@ -80,6 +80,7 @@ function buildFetchAndSaveOptions(
     debug?: boolean;
     lookupDetails?: { key: string; headers?: Record<string, unknown> };
     usePlatformProvider?: boolean;
+    requirePublicAddress?: boolean;
   },
   headers = data.lookupDetails?.headers,
 ) {
@@ -88,6 +89,7 @@ function buildFetchAndSaveOptions(
     lookupDetails: data.lookupDetails,
     source: undefined,
     usePlatformProvider: data.usePlatformProvider,
+    requirePublicAddress: data.requirePublicAddress,
     headers: headers as Record<string, string> | undefined,
   };
 }
@@ -140,6 +142,7 @@ export function createFetchFeedFlow({
 }): FetchFeedFlow {
   const deps = { feedFetcher, partitionedRequestsStore };
   const inFlight = new Map<string, ReturnType<typeof fetchAndFlush>>();
+  const publicCacheNamespace = randomUUID();
 
   async function reserve(scope?: Extract<RequestBudget, { mode: 'limited' }>) {
     if (!scope) {
@@ -198,6 +201,19 @@ export function createFetchFeedFlow({
   }
 
   async function fetchFeed(data: FetchFeedInput): Promise<FetchFeedDetails> {
+    if (data.requirePublicAddress) {
+      const urlHash = createHash('sha256').update(data.url).digest('hex');
+
+      data = {
+        ...data,
+        lookupDetails: {
+          key: `public:${publicCacheNamespace}:${urlHash}`,
+          headers: undefined,
+        },
+        usePlatformProvider: false,
+      };
+    }
+
     if (data.executeFetch) {
       try {
         await fetchBudgeted(

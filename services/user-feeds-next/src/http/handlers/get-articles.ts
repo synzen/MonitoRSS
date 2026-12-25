@@ -30,7 +30,11 @@ import {
   CustomPlaceholderRegexEvalException,
   FiltersRegexEvalException,
 } from "../../formatting/exceptions";
-import { enrichFlattenedArticle } from "../../articles/parser";
+import {
+  enrichFlattenedArticle,
+  injectExternalContent,
+} from "../../articles/parser";
+import { fetchExternalContent } from "../../articles/parser/fetch-external-content";
 import {
   evaluateExpression,
   buildFilterReferences,
@@ -138,7 +142,7 @@ export async function handleGetArticles(
       }
 
       // Step 1: Paginate on lightweight (unformatted) articles
-      const { articles: paginatedArticles, totalArticles } = paginateArticles({
+      const { articles: selectedArticles, totalArticles } = paginateArticles({
         articles: fetchResult.articles,
         limit: input.limit,
         skip: input.skip,
@@ -153,6 +157,17 @@ export async function handleGetArticles(
           search: input.filters?.search,
         },
       });
+
+      const paginatedArticles = selectedArticles.map((article) => ({
+        ...article,
+        flattened: { ...article.flattened },
+      }));
+      const externalContentErrors = await injectExternalContent(
+        paginatedArticles,
+        input.formatter.externalProperties ?? [],
+        (url) => fetchExternalContent(url, feedRequestsServiceHost),
+        { includeHtmlInErrors: input.includeHtmlInErrors },
+      );
 
       // Step 2: Enrich the paginated subset with extracted::/processed:: fields
       const enrichedArticles = paginatedArticles.map((article) => ({
@@ -249,7 +264,7 @@ export async function handleGetArticles(
       const returnedArticleIds = new Set(
         trimmedArticles.map((a) => a.flattened.id),
       );
-      const filteredErrors = fetchResult.externalContentErrors?.filter((err) =>
+      const filteredErrors = externalContentErrors.filter((err) =>
         returnedArticleIds.has(err.articleId),
       );
 
