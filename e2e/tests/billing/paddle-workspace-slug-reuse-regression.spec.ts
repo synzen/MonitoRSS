@@ -53,7 +53,7 @@ async function deleteCurrentWorkspaceViaUi(page: Page, workspaceName: string): P
   await confirmDialog.getByRole("button", { name: "Delete workspace" }).click();
 
   await expect(page).toHaveURL(/\/feeds$/, { timeout: 15000 });
-  await expect(page.getByText("Workspace deleted")).toBeVisible();
+  await expect(page.getByText("Workspace deleted", { exact: true })).toBeVisible();
 }
 
 // Navigate from the recreated workspace's dormant feeds page to its Billing page
