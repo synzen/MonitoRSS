@@ -115,6 +115,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            echo "Release already exists; preserving it."
+            exit 0
+          fi
           PRERELEASE_FLAG=""
           if [[ "${{ steps.version.outputs.PRERELEASE }}" == "true" ]]; then
             PRERELEASE_FLAG="--prerelease"
