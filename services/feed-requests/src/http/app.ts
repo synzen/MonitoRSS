@@ -267,6 +267,37 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     },
   );
 
+  app.get(
+    '/v1/feed-requests/network-policy',
+    { preHandler: requireApiKey },
+    async () => ({
+      enforced: deps.feedFetcher.isNetworkPolicyEnforced(),
+      cacheKey: deps.feedFetcher.getNetworkPolicyCacheKey(),
+    }),
+  );
+
+  app.post(
+    '/v1/feed-requests/external-content',
+    { preHandler: requireApiKey },
+    async (request, reply) => {
+      const parsed = fetchFeedInputSchema.safeParse(request.body);
+
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'Bad Request' });
+      }
+
+      try {
+        const result = await deps.feedFetcher.fetchExternalResponse(
+          parsed.data.url,
+        );
+
+        return { body: await result.text(), statusCode: result.status };
+      } catch {
+        return { body: null };
+      }
+    },
+  );
+
   app.post(
     '/v1/feed-requests',
     {

@@ -63,6 +63,11 @@ export function createTestFeedRequestsServer(): TestFeedRequestsServer {
   });
 
   const server = http.createServer(async (req, res) => {
+    if (req.method === "GET" && req.url?.endsWith("/network-policy")) {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ enforced: false, cacheKey: "test-legacy" }));
+      return;
+    }
     let bodyData = "";
 
     req.on("data", (chunk) => {

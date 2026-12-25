@@ -5,6 +5,7 @@ import { promisify } from 'util';
 import { createHash, randomUUID } from 'crypto';
 import iconv from 'iconv-lite';
 import { request, interceptors, getGlobalDispatcher } from 'undici';
+import { createAddressPolicy, parseAddressRanges } from './public-address';
 import type { ObjectFileStorageService } from '../object-file-storage/object-file-storage';
 import type { CacheStorageService } from '../cache-storage/cache-storage';
 import { resolveUserAgentForUrl } from './user-agent';
@@ -103,6 +104,8 @@ const convertFetchOptionsForHashKey = (options: FetchOptions) => {
 };
 
 interface FetchOptions {
+  outboundPurpose?: 'feed' | 'external';
+  networkPolicyId?: string;
   headers?: Record<string, string>;
   proxyUri?: string;
 }
@@ -123,6 +126,10 @@ interface FetchError extends Error {
 }
 
 export interface FeedFetcherService {
+  isNetworkPolicyEnforced(): boolean;
+  getNetworkPolicyCacheKey(): string;
+  canReuseCachedResponse(request: Pick<Request, 'fetchOptions'>): boolean;
+  fetchExternalResponse(url: string): Promise<FetchResponse>;
   getLatestRequest(params: {
     url: string;
     lookupKey: string | undefined;
@@ -166,17 +173,50 @@ export interface FeedFetcherService {
 export function createFeedFetcherService({
   defaultUserAgent,
   requestTimeoutMs,
+  enforceNetworkPolicy = false,
+  allowedFeedIpRanges = '',
+  allowedExternalIpRanges = '',
+  blockedIpRanges = '',
   objectFileStorage,
   cacheStorage,
   partitionedRequestsStore,
 }: {
   defaultUserAgent: string;
   requestTimeoutMs: number;
+  enforceNetworkPolicy?: boolean;
+  allowedFeedIpRanges?: string;
+  allowedExternalIpRanges?: string;
+  blockedIpRanges?: string;
   objectFileStorage: ObjectFileStorageService;
   cacheStorage: CacheStorageService;
   partitionedRequestsStore: PartitionedRequestsStore;
 }): FeedFetcherService {
   const feedRequestTimeoutMs = requestTimeoutMs;
+  const blocked = parseAddressRanges(blockedIpRanges);
+  const feedPolicy = createAddressPolicy(
+    parseAddressRanges(allowedFeedIpRanges),
+    blocked,
+  );
+  const externalPolicy = createAddressPolicy(
+    parseAddressRanges(allowedExternalIpRanges),
+    blocked,
+  );
+  const networkPolicyId = createHash('sha256')
+    .update(
+      JSON.stringify({ version: 1, allowedFeedIpRanges, blockedIpRanges }),
+    )
+    .digest('hex');
+  const previewPolicyId = createHash('sha256')
+    .update(
+      JSON.stringify({
+        version: 1,
+        enforceNetworkPolicy,
+        allowedFeedIpRanges,
+        allowedExternalIpRanges,
+        blockedIpRanges,
+      }),
+    )
+    .digest('hex');
 
   const decodeStoredResponseText = async (
     request: Request,
@@ -203,6 +243,30 @@ export function createFeedFetcherService({
   };
 
   return {
+    isNetworkPolicyEnforced() {
+      return enforceNetworkPolicy;
+    },
+    getNetworkPolicyCacheKey() {
+      return previewPolicyId;
+    },
+    canReuseCachedResponse(request) {
+      return (
+        !enforceNetworkPolicy ||
+        request.fetchOptions?.networkPolicyId === networkPolicyId
+      );
+    },
+    fetchExternalResponse(url) {
+      return this.fetchFeedResponse(url, {
+        outboundPurpose: 'external',
+        headers: {
+          'user-agent': resolveUserAgentForUrl(url, defaultUserAgent),
+          accept: resolveAcceptHeaderForUrl(url),
+          'accept-encoding': 'gzip',
+          'Sec-Fetch-Mode': 'navigate',
+          'sec-fetch-site': 'none',
+        },
+      });
+    },
     async getLatestRequest({ url, lookupKey }) {
       const request =
         await partitionedRequestsStore.getLatestRequestWithResponseBody(
@@ -276,6 +340,7 @@ export function createFeedFetcherService({
         explicitUserAgent || resolveUserAgentForUrl(url, defaultUserAgent);
 
       const fetchOptions: FetchOptions = {
+        networkPolicyId: enforceNetworkPolicy ? networkPolicyId : undefined,
         headers: {
           'user-agent': resolvedUserAgent,
           accept: resolveAcceptHeaderForUrl(url),
@@ -532,13 +597,65 @@ export function createFeedFetcherService({
         });
       }
 
-      const r = await request(url, {
-        headers: useOptions.headers,
-        signal: useOptions.signal,
-        dispatcher: getGlobalDispatcher().compose(
-          interceptors.redirect({ maxRedirections: 10 }),
-        ),
-      }).finally(() => clearTimeout(timer));
+      let r: Awaited<ReturnType<typeof request>>;
+
+      try {
+        if (!enforceNetworkPolicy) {
+          r = await request(url, {
+            headers: useOptions.headers,
+            signal: useOptions.signal,
+            dispatcher: getGlobalDispatcher().compose(
+              interceptors.redirect({ maxRedirections: 10 }),
+            ),
+          });
+        } else {
+          const policy =
+            options?.outboundPurpose === 'external'
+              ? externalPolicy
+              : feedPolicy;
+          let current = new URL(url);
+          let headers = useOptions.headers;
+
+          for (let redirects = 0; ; redirects++) {
+            policy.assertUrl(current);
+            r = await request(current, {
+              headers,
+              signal: useOptions.signal,
+              dispatcher: policy.dispatcher,
+            });
+            const location = r.headers.location;
+
+            if (
+              ![300, 301, 302, 303, 307, 308].includes(r.statusCode) ||
+              typeof location !== 'string' ||
+              redirects >= 10
+            ) {
+              break;
+            }
+
+            await r.body.dump();
+            const next = new URL(location, current);
+            headers = Object.fromEntries(
+              Object.entries(headers).filter(([name]) => {
+                const lower = name.toLowerCase();
+
+                return (
+                  lower !== 'host' &&
+                  !(
+                    next.origin !== current.origin &&
+                    ['authorization', 'cookie', 'proxy-authorization'].includes(
+                      lower,
+                    )
+                  )
+                );
+              }),
+            );
+            current = next;
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+      }
 
       const contentTypes =
         typeof r.headers['content-type'] === 'string'

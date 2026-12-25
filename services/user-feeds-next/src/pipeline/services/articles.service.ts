@@ -4,6 +4,7 @@
  */
 
 import { fetchFeed, FeedResponseRequestStatus } from "../../feed-fetcher";
+import { fetchExternalContent, getNetworkPolicy } from "../../feed-fetcher/fetch-external-content";
 import {
   injectExternalContent,
   InvalidFeedException,
@@ -131,8 +132,13 @@ export async function findOrFetchFeedArticles(
       : inputOptions;
 
   const { parsedArticlesCacheStore } = options;
+  const networkPolicy = await getNetworkPolicy(options.feedRequestsServiceHost);
+  if (!networkPolicy) {
+    throw new Error("Feed requests network policy is unavailable");
+  }
 
   const cacheKeyOptions: CacheKeyOptions = {
+    networkPolicyKey: networkPolicy.enforced ? networkPolicy.cacheKey : undefined,
     formatOptions: {
       dateFormat: options.formatOptions?.dateFormat,
       dateTimezone: options.formatOptions?.dateTimezone,
@@ -233,14 +239,10 @@ export async function findOrFetchFeedArticles(
     externalContentErrors = await injectExternalContent(
       articles,
       options.externalFeedProperties,
-      async (articleUrl: string) => {
-        try {
-          const response = await fetch(articleUrl);
-          return { body: await response.text(), statusCode: response.status };
-        } catch {
-          return { body: null };
-        }
-      },
+      (articleUrl) => fetchExternalContent(articleUrl, options.feedRequestsServiceHost, async () => {
+        const response = await fetch(articleUrl);
+        return { body: await response.text(), statusCode: response.status };
+      }),
       { includeHtmlInErrors: options.includeHtmlInErrors },
     );
   }

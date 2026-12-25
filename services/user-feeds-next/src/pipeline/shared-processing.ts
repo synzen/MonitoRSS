@@ -4,6 +4,7 @@
  */
 
 import { fetchFeed, FeedResponseRequestStatus } from "../feed-fetcher";
+import { fetchExternalContent } from "../feed-fetcher/fetch-external-content";
 import {
   FeedRequestInternalException,
   FeedRequestParseException,
@@ -174,22 +175,21 @@ export async function fetchAndParseFeed(
   // 3. Parse articles
   const parserRules = getParserRules({ url: options.feed.url });
 
-  // Create external fetch function if needed (uses the injected fetch or default)
   const externalFetchFn = options.feed.externalProperties?.length
     ? async (url: string) => {
-        try {
+        const result = await fetchExternalContent(url, options.feedRequestsServiceHost, async () => {
           const res = await doFetch(url, {
             executeFetchIfNotInCache: true,
             retries: 3,
             serviceHost: options.feedRequestsServiceHost,
           });
-          if (res.requestStatus === FeedResponseRequestStatus.Success) {
-            return { body: res.body, statusCode: 200 };
-          }
-          return { body: null };
-        } catch {
-          return { body: null };
-        }
+          return res.requestStatus === FeedResponseRequestStatus.Success
+            ? { body: res.body, statusCode: 200 }
+            : { body: null };
+        });
+        return result.statusCode && (result.statusCode < 200 || result.statusCode >= 300)
+          ? { body: null }
+          : result;
       }
     : undefined;
 

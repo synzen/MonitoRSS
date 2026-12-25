@@ -114,6 +114,7 @@ export function createFetchFeedFlow({
     | 'getLatestRequest'
     | 'getLatestRequestNon304'
     | 'decodeResponseContent'
+    | 'canReuseCachedResponse'
   >;
   partitionedRequestsStore: Pick<
     PartitionedRequestsStore,
@@ -142,6 +143,24 @@ export function createFetchFeedFlow({
       lookupKey: data.lookupDetails?.key,
     };
 
+    const getLatestRequest = async () => {
+      const result = await feedFetcher.getLatestRequest(lookupParams);
+
+      return result &&
+        (feedFetcher.canReuseCachedResponse?.(result.request) ?? true)
+        ? result
+        : null;
+    };
+
+    const getLatestRequestNon304 = async () => {
+      const result = await feedFetcher.getLatestRequestNon304(lookupParams);
+
+      return result &&
+        (feedFetcher.canReuseCachedResponse?.(result.request) ?? true)
+        ? result
+        : null;
+    };
+
     let latestRequest: {
       request: {
         response: {
@@ -153,7 +172,7 @@ export function createFetchFeedFlow({
         createdAt: Date;
       };
       decodedResponseText?: string | null;
-    } | null = await feedFetcher.getLatestRequest(lookupParams);
+    } | null = await getLatestRequest();
 
     const stalenessThresholdSeconds =
       data.stalenessThresholdSeconds ?? DEFAULT_STALENESS_THRESHOLD_SECONDS;
@@ -163,13 +182,13 @@ export function createFetchFeedFlow({
 
     if (data.executeFetchIfStale && isStale) {
       await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
-      latestRequest = await feedFetcher.getLatestRequest(lookupParams);
+      latestRequest = await getLatestRequest();
     }
 
     // If there's no request with a response body, try to get latest non-304 request
     // (this will return errors like SSL certificate issues to the user)
     if (!latestRequest) {
-      latestRequest = await feedFetcher.getLatestRequestNon304(lookupParams);
+      latestRequest = await getLatestRequestNon304();
 
       // Check staleness on error records too - a stale error should not prevent
       // a fresh fetch attempt (e.g. a transient network error days ago)
@@ -183,11 +202,10 @@ export function createFetchFeedFlow({
           await fetchAndFlush(deps, data.url, buildFetchAndSaveOptions(data));
 
           // Try to get a request with body first (in case the re-fetch succeeded)
-          latestRequest = await feedFetcher.getLatestRequest(lookupParams);
+          latestRequest = await getLatestRequest();
 
           if (!latestRequest) {
-            latestRequest =
-              await feedFetcher.getLatestRequestNon304(lookupParams);
+            latestRequest = await getLatestRequestNon304();
           }
         }
       }
@@ -235,6 +253,13 @@ export function createFetchFeedFlow({
     let latestRequest =
       await partitionedRequestsStore.getLatestRequestAnyStatus(lookupKey);
 
+    if (
+      latestRequest &&
+      !(feedFetcher.canReuseCachedResponse?.(latestRequest) ?? true)
+    ) {
+      latestRequest = null;
+    }
+
     // 2. Check staleness
     const threshold =
       data.stalenessThresholdSeconds ?? DEFAULT_STALENESS_THRESHOLD_SECONDS;
@@ -252,6 +277,13 @@ export function createFetchFeedFlow({
       // Re-fetch latest
       latestRequest =
         await partitionedRequestsStore.getLatestRequestAnyStatus(lookupKey);
+
+      if (
+        latestRequest &&
+        !(feedFetcher.canReuseCachedResponse?.(latestRequest) ?? true)
+      ) {
+        latestRequest = null;
+      }
     }
 
     // 4. Map to response
@@ -275,7 +307,10 @@ export function createFetchFeedFlow({
           lookupKey,
         );
 
-      if (lastWithBody?.response?.content) {
+      if (
+        lastWithBody?.response?.content &&
+        (feedFetcher.canReuseCachedResponse?.(lastWithBody) ?? true)
+      ) {
         latestRequest = {
           ...latestRequest,
           response: {
@@ -284,6 +319,8 @@ export function createFetchFeedFlow({
             textHash: lastWithBody.response.textHash,
           },
         };
+      } else {
+        return { requestStatus: 'FETCH_ERROR' };
       }
     }
 

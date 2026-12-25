@@ -22,6 +22,7 @@ export function calculateCacheKeyForArticles(params: {
   const { url, options } = params;
 
   const normalizedOptions: Partial<CacheKeyOptions> = {
+    networkPolicyKey: options.networkPolicyKey,
     formatOptions: {
       dateFormat: options.formatOptions.dateFormat || undefined,
       dateLocale: options.formatOptions.dateLocale || undefined,

@@ -137,6 +137,7 @@ services:
       - NODE_ENV=local
       - LOG_LEVEL=debug
       - FEED_REQUESTS_START_TARGET=service
+      - FEED_REQUESTS_ENFORCE_NETWORK_POLICY=${E2E_ENFORCE_NETWORK_POLICY:-false}
       - FEED_REQUESTS_POSTGRES_URI=postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests
       - FEED_REQUESTS_POSTGRES_SCHEMA=feedrequests
       - FEED_REQUESTS_API_KEY=feed-requests-api-key
@@ -167,6 +168,7 @@ services:
     environment:
       - NODE_ENV=local
       - FEED_REQUESTS_START_TARGET=api
+      - FEED_REQUESTS_ENFORCE_NETWORK_POLICY=${E2E_ENFORCE_NETWORK_POLICY:-false}
       - FEED_REQUESTS_POSTGRES_URI=postgres://postgres:postgres@feed-requests-postgres-db:5432/feedrequests
       - FEED_REQUESTS_POSTGRES_SCHEMA=feedrequests
       - FEED_REQUESTS_API_KEY=feed-requests-api-key

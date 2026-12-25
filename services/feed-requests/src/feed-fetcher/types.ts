@@ -17,6 +17,7 @@ export enum RequestSource {
 }
 
 export interface RequestFetchOptions {
+  networkPolicyId?: string;
   userAgent?: string;
   headers?: Record<string, string>;
 }

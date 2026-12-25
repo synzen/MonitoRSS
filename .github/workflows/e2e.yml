@@ -2,14 +2,22 @@ name: E2E Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, stable/v7, security/v7-outbound-requests]
     paths:
       - 'services/backend-api/**'
+      - 'services/feed-requests/**'
+      - 'services/user-feeds-next/**'
+      - 'e2e/tests/feeds/network-policy.spec.ts'
+      - 'docker-compose.e2e.yml'
       - '.github/workflows/e2e.yml'
   pull_request:
-    branches: [main]
+    branches: [main, stable/v7]
     paths:
       - 'services/backend-api/**'
+      - 'services/feed-requests/**'
+      - 'services/user-feeds-next/**'
+      - 'e2e/tests/feeds/network-policy.spec.ts'
+      - 'docker-compose.e2e.yml'
       - '.github/workflows/e2e.yml'
 
 permissions:
@@ -52,6 +60,32 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-web-report-shard-${{ matrix.shard }}
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            e2e/logs/
+          retention-days: 30
+
+  e2e-network-policy:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      E2E_ENFORCE_NETWORK_POLICY: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci -w e2e
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- tests/feeds/network-policy.spec.ts
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-network-policy-report
           path: |
             e2e/playwright-report/
             e2e/test-results/

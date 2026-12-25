@@ -24,6 +24,7 @@ export interface RequestLookupDetails {
 }
 
 export interface CacheKeyOptions {
+  networkPolicyKey?: string;
   formatOptions: FormatOptions;
   externalFeedProperties?: ExternalFeedProperty[];
   requestLookupDetails?: RequestLookupDetails | null;
