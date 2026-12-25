@@ -1,0 +1,40 @@
+name: User Feeds Tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/user-feeds-next/**"
+      - "packages/contracts/**"
+      - "packages/logger/**"
+      - "package*.json"
+      - ".github/workflows/user-feeds-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "services/user-feeds-next/**"
+      - "packages/contracts/**"
+      - "packages/logger/**"
+      - "package*.json"
+      - ".github/workflows/user-feeds-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install user-feeds workspaces
+        run: npm ci --workspace=services/user-feeds-next --workspace=packages/contracts --workspace=packages/logger --include-workspace-root
+      - name: Build user-feeds
+        run: npm run build --workspace=user-feeds-next
+      - name: Run user-feeds tests
+        working-directory: services/user-feeds-next
+        run: bash test.sh

@@ -81,4 +81,36 @@ test.describe("External properties", () => {
       }
     });
   }
+
+  test("allows an explicitly configured private article page", async ({
+    page,
+  }) => {
+    test.skip(process.env.E2E_ALLOW_PRIVATE_EXTERNAL !== "true");
+    const feed = await createFeed(page, {
+      url: `${fixtureUrl}/feed.xml?case=private`,
+    });
+    try {
+      await createConnection(page, feed.id, getTestChannelId());
+      await updateFeed(page, feed.id, {
+        externalProperties: [
+          {
+            id: "selector-allowed",
+            sourceField: "link",
+            label: "articletext",
+            cssSelector: ".article-content",
+          },
+        ],
+      });
+      await page.goto(`/feeds/${feed.id}`);
+      await page.getByRole("tab", { name: "External Properties" }).click();
+      await expect(
+        page
+          .getByRole("row")
+          .filter({ hasText: "external::link::articletext0" })
+          .filter({ hasText: "Private fixture secret" }),
+      ).toBeVisible({ timeout: 30000 });
+    } finally {
+      await deleteFeed(page, feed.id);
+    }
+  });
 });

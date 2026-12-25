@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'services/backend-api/**'
+      - 'services/feed-requests/**'
+      - 'services/user-feeds-next/**'
+      - 'packages/contracts/**'
       - 'e2e/**'
       - 'docker-compose.e2e.yml'
       - '.github/workflows/e2e.yml'
@@ -12,6 +15,9 @@ on:
     branches: [main]
     paths:
       - 'services/backend-api/**'
+      - 'services/feed-requests/**'
+      - 'services/user-feeds-next/**'
+      - 'packages/contracts/**'
       - 'e2e/**'
       - 'docker-compose.e2e.yml'
       - '.github/workflows/e2e.yml'
@@ -50,6 +56,20 @@ jobs:
 
       - name: Run E2E tests (web shard ${{ matrix.shard }}/4)
         run: npm run e2e:web -- -- --shard=${{ matrix.shard }}/4
+
+      - name: Run browser tests with private feeds blocked
+        if: matrix.shard == 1
+        env:
+          E2E_ALLOWED_FEED_IP_RANGES: '8.8.8.8/32'
+          E2E_DENY_PRIVATE_FEEDS: 'true'
+        run: npm run e2e -- tests/feeds/private-feed-network.spec.ts
+
+      - name: Run browser tests with a private article page allowed
+        if: matrix.shard == 1
+        env:
+          E2E_ALLOWED_EXTERNAL_IP_RANGES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7'
+          E2E_ALLOW_PRIVATE_EXTERNAL: 'true'
+        run: npm run e2e -- tests/feeds/external-properties.spec.ts --grep 'allows an explicitly configured private article page'
 
       - name: Upload test results
         if: ${{ !cancelled() }}

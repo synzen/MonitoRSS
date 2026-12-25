@@ -1,8 +1,8 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
-import { fetchFeed, fetchFeedForDeliveryPreview } from "./feed-fetcher";
+import { fetchExternalPage, fetchFeed, fetchFeedForDeliveryPreview } from "./feed-fetcher";
 import { FeedResponseRequestStatus } from "./types";
-import { RequestBudgetExceededException } from "./exceptions";
+import { FeedRequestServerStatusException, RequestBudgetExceededException } from "./exceptions";
 
 const serviceHost = "http://feed-requests:8000";
 
@@ -70,7 +70,7 @@ describe("feed-fetcher request bodies", () => {
       },
     });
 
-    assert.ok(capturedUrl?.endsWith("/delivery-preview"));
+    assert.ok(capturedUrl?.endsWith("/guarded-delivery-preview"));
 
     const body = JSON.parse(capturedBody as string);
 
@@ -128,4 +128,25 @@ describe("feed-fetcher request bodies", () => {
       assert.deepEqual(JSON.parse(capturedBody as string).requestBudget, scope);
     });
   }
+
+  it("fails closed when an older feed-requests service lacks guarded endpoints", async () => {
+    const paths: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      paths.push(new URL(input.toString()).pathname);
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+
+    for (const fetchRequest of [fetchFeed, fetchFeedForDeliveryPreview, fetchExternalPage]) {
+      await assert.rejects(
+        fetchRequest("http://127.0.0.1/secret", { serviceHost }),
+        FeedRequestServerStatusException,
+      );
+    }
+
+    assert.deepEqual(paths, [
+      "/guarded",
+      "/guarded-delivery-preview",
+      "/external-content",
+    ]);
+  });
 });
