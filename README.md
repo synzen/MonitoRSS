@@ -6,6 +6,7 @@ Delivers highly-customized news feeds to Discord!
   - [Get Started](#get-started)
     - [Use Public Instance](#use-public-instance)
     - [Self Host](#self-host)
+      - [Configure Feed Network Access](#configure-feed-network-access)
       - [Customize Site Domain](#customize-site-domain)
       - [Enable Email Notifications](#enable-email-notifications)
       - [Enable Reddit Authorizations](#enable-reddit-authorizations)
@@ -55,6 +56,23 @@ Docker is required to easily coordinate and run multiple services at once.
    - Any containers ending in `-migration` do not need to be running
    - If any containers are failing to start, troubleshoot by getting the last few logs for the container with `docker logs <container_name or ID> --tail 100`
 8. Access the control panel via http://localhost:8000
+
+#### Configure Feed Network Access
+
+By default, MonitoRSS can fetch public feeds but blocks addresses on private networks. To allow feeds on a private network, add its IP range to `.env`:
+
+```env
+FEED_REQUESTS_ALLOWED_FEED_IP_RANGES=10.20.0.0/16
+```
+
+Use the narrowest range that covers the feeds you need. Anyone who can submit a feed URL can request addresses in the allowed range.
+
+Two additional settings are available:
+
+- `FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES` allows MonitoRSS to fetch content from article-linked pages in the listed ranges.
+- `FEED_REQUESTS_BLOCKED_IP_RANGES` blocks the listed ranges for both feeds and article-linked pages, even if they are otherwise allowed.
+
+These settings accept comma-separated CIDR ranges. If your network uses public IP addresses for internal systems, add those ranges to the blocklist unless users should be able to reach them.
 
 #### Customize Site Domain
 

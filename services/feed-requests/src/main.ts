@@ -157,6 +157,9 @@ async function buildCoreInfrastructure(
   const feedFetcher = createFeedFetcherService({
     defaultUserAgent: config.FEED_REQUESTS_FEED_REQUEST_DEFAULT_USER_AGENT,
     requestTimeoutMs: config.FEED_REQUESTS_REQUEST_TIMEOUT_MS,
+    allowedFeedIpRanges: config.FEED_REQUESTS_ALLOWED_FEED_IP_RANGES,
+    allowedExternalIpRanges: config.FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES,
+    blockedIpRanges: config.FEED_REQUESTS_BLOCKED_IP_RANGES,
     platformResponseFreshnessSeconds:
       config.FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS,
     objectFileStorage,

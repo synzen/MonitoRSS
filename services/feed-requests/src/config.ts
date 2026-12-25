@@ -74,6 +74,9 @@ export const configSchema = z.object({
   FEED_REQUESTS_REDIS_URI: z.string().min(1),
   FEED_REQUESTS_REDIS_DISABLE_CLUSTER: booleanFromString,
   FEED_REQUESTS_REQUEST_TIMEOUT_MS: numberWithDefault(15000),
+  FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: z.string().default(''),
+  FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: z.string().default(''),
+  FEED_REQUESTS_BLOCKED_IP_RANGES: z.string().default(''),
   // Fallback reuse window for platform provider responses whose adapter does
   // not report the provider response's own freshness. Adapters that report it
   // override this per response (a provider that answers no-store/max-age=0
@@ -135,6 +138,9 @@ export function testConfig(): Config {
     FEED_REQUESTS_BACKOFF_RATE_LIMIT_FLOOR_MINUTES: 60,
     FEED_REQUESTS_BACKOFF_RETRY_AFTER_MAX_HOURS: 24,
     FEED_REQUESTS_REQUEST_TIMEOUT_MS: 15000,
+    FEED_REQUESTS_ALLOWED_FEED_IP_RANGES: '',
+    FEED_REQUESTS_ALLOWED_EXTERNAL_IP_RANGES: '',
+    FEED_REQUESTS_BLOCKED_IP_RANGES: '',
     FEED_REQUESTS_PLATFORM_RESPONSE_FRESHNESS_SECONDS: 3600,
     FEED_REQUESTS_RABBITMQ_PREFETCH_COUNT: 3,
     FEED_REQUESTS_HISTORY_PERSISTENCE_MONTHS: 2,

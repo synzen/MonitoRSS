@@ -66,7 +66,6 @@ export const lookupDetailsSchema = optionalize(
 
 export const fetchFeedInputSchema = z.object({
   url: httpUrl,
-  requirePublicAddress: z.boolean().optional(),
   lookupDetails: lookupDetailsSchema,
   executeFetch: optionalBoolean(),
   executeFetchIfStale: optionalBoolean(),

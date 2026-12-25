@@ -60,6 +60,7 @@ export function calculateCacheKeyForArticles(params: {
       JSON.stringify({
         url,
         options: normalizedOptions,
+        feedFetchVersion: 2,
         ...(normalizedOptions.externalFeedProperties
           ? { externalFetchVersion: 2 }
           : {}),

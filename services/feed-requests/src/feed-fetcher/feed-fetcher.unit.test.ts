@@ -2,7 +2,7 @@ import path from 'path';
 import { readFileSync } from 'fs';
 import { inflate } from 'zlib';
 import { promisify } from 'util';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert';
 import {
   MockAgent,
@@ -11,6 +11,7 @@ import {
   type Dispatcher,
 } from 'undici';
 import { createFeedFetcherService } from './feed-fetcher';
+import { publicAddressDispatcher } from './public-address';
 import { createPlatformProviderRouter } from '../platform-providers/router';
 import type {
   PlatformFeedIdentity,
@@ -75,6 +76,11 @@ describe('FeedFetcherService', () => {
   beforeEach(() => {
     originalDispatcher = getGlobalDispatcher();
     agent = new MockAgent();
+    mock.method(
+      publicAddressDispatcher,
+      'dispatch',
+      agent.dispatch.bind(agent),
+    );
     setGlobalDispatcher(agent);
     capturedRequests.length = 0;
 
@@ -88,6 +94,7 @@ describe('FeedFetcherService', () => {
   });
 
   afterEach(async () => {
+    mock.restoreAll();
     setGlobalDispatcher(originalDispatcher);
     await agent.close();
   });
@@ -396,6 +403,7 @@ describe('FeedFetcherService', () => {
     });
 
     const instagramRss = `<rss><channel><item><guid>instagram-post-1</guid><link>https://www.instagram.com/p/Cmock0001/</link><title>Instagram post</title></item></channel></rss>`;
+
     const instagramRegistry = (): PlatformProviderRegistry => {
       const registry = registryWithProvider();
       registry.adapters.instagram = {
@@ -406,6 +414,7 @@ describe('FeedFetcherService', () => {
         }),
       };
       registry.defaults.instagram = 'fetchlayer';
+
       return registry;
     };
 

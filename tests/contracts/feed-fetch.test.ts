@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { it, type TestContext } from "node:test";
+import { it, mock, type TestContext } from "node:test";
+import { deflateSync } from "node:zlib";
+import { MockAgent } from "undici";
 import {
   fetchFeed,
+  fetchExternalPage,
   fetchFeedForDeliveryPreview,
 } from "../../services/user-feeds-next/src/feed-fetcher/feed-fetcher";
 import { RequestBudgetExceededException } from "../../services/user-feeds-next/src/feed-fetcher/exceptions";
+import {
+  FeedRequestFetchException,
+  FeedRequestServerStatusException,
+} from "../../services/user-feeds-next/src/feed-fetcher/exceptions";
+import { publicAddressDispatcher } from "../../services/feed-requests/src/feed-fetcher/public-address";
 import { createFeedFetcherService } from "../../services/feed-requests/src/feed-fetcher/feed-fetcher";
 import {
   RequestStatus,
@@ -29,20 +37,33 @@ const feedXml =
 async function createTestApp(
   t: TestContext,
   options?: {
-    platformRouter: PlatformProviderRouter;
-    requestBudgetLimiter: HttpAppDeps["requestBudgetLimiter"];
+    platformRouter?: PlatformProviderRouter;
+    requestBudgetLimiter?: HttpAppDeps["requestBudgetLimiter"];
+    allowedFeedIpRanges?: string;
+    allowedExternalIpRanges?: string;
+    blockedIpRanges?: string;
+    requests?: Map<string, Request>;
   },
 ) {
-  const requests = new Map<string, Request>();
+  const requests = options?.requests ?? new Map<string, Request>();
   const partitionedRequestsStore = {
     async flushInserts(rows) {
-      for (const { id, url, lookupKey, createdAt, status, response } of rows) {
+      for (const {
+        id,
+        url,
+        lookupKey,
+        createdAt,
+        status,
+        response,
+        fetchOptions,
+      } of rows) {
         requests.set(lookupKey ?? url, {
           id,
           url,
           lookupKey,
           createdAt,
           status,
+          fetchOptions: fetchOptions as Request["fetchOptions"],
           nextRetryDate: null,
           response: response && {
             id,
@@ -59,6 +80,9 @@ async function createTestApp(
     async getLatestRequestAnyStatus(key) {
       return requests.get(key) ?? null;
     },
+    async getLatestRequestNon304(key) {
+      return requests.get(key) ?? null;
+    },
     async getLatestRequestWithResponseBody(key) {
       const request = requests.get(key);
 
@@ -69,16 +93,22 @@ async function createTestApp(
     | "flushInserts"
     | "getLatestRequestAnyStatus"
     | "getLatestRequestWithResponseBody"
+    | "getLatestRequestNon304"
   >;
   const store =
     partitionedRequestsStore as HttpAppDeps["partitionedRequestsStore"];
   const feedFetcher = createFeedFetcherService({
     defaultUserAgent: "MonitoRSS",
     requestTimeoutMs: 1_000,
+    allowedFeedIpRanges: options?.allowedFeedIpRanges ?? "127.0.0.0/8",
+    allowedExternalIpRanges: options?.allowedExternalIpRanges ?? "",
+    blockedIpRanges: options?.blockedIpRanges ?? "",
     objectFileStorage: {} as never,
     cacheStorage: {} as never,
     partitionedRequestsStore: store,
-    platformSourceRouterFactory: options && (() => options.platformRouter),
+    platformSourceRouterFactory: options?.platformRouter
+      ? () => options.platformRouter!
+      : undefined,
   });
   const app = createApp({
     apiKey: process.env.USER_FEEDS_FEED_REQUESTS_API_KEY || "",
@@ -193,3 +223,197 @@ for (const [name, fetchRequest] of [
     );
   });
 }
+
+for (const [name, fetchRequest] of [
+  ["feed", fetchFeed],
+  ["delivery preview", fetchFeedForDeliveryPreview],
+] as const) {
+  it(`refuses private ${name} URLs and old unguarded cache entries`, async (t) => {
+    const { serviceHost, requests } = await createTestApp(t, {
+      allowedFeedIpRanges: "",
+    });
+    let originRequests = 0;
+    const origin = createServer((_request, response) => {
+      originRequests++;
+      response.end("private content");
+    });
+    t.after(() => origin[Symbol.asyncDispose]());
+    origin.listen(0, "127.0.0.1");
+    await once(origin, "listening");
+    const address = origin.address();
+    assert(address && typeof address === "object");
+    const url = `http://127.0.0.1:${address.port}/feed.xml`;
+    requests.set(url, {
+      id: "legacy",
+      url,
+      lookupKey: url,
+      createdAt: new Date(),
+      nextRetryDate: null,
+      status: RequestStatus.OK,
+      response: {
+        id: "legacy",
+        statusCode: 200,
+        createdAt: new Date(),
+        responseHashKey: null,
+        content: deflateSync("legacy secret").toString("base64"),
+        isCloudflare: false,
+      },
+    });
+    await assert.rejects(
+      fetchRequest(url, { serviceHost }),
+      FeedRequestFetchException,
+    );
+    assert.equal(originRequests, 0);
+  });
+}
+
+it("allows configured private feeds while keeping external content guarded", async (t) => {
+  const { serviceHost } = await createTestApp(t);
+  let requests = 0;
+  const origin = createServer((_request, response) => {
+    requests++;
+    response.end("private page");
+  });
+  t.after(() => origin[Symbol.asyncDispose]());
+  origin.listen(0, "127.0.0.1");
+  await once(origin, "listening");
+  const address = origin.address();
+  assert(address && typeof address === "object");
+  const url = `http://127.0.0.1:${address.port}/page`;
+  assert.equal(
+    (await fetchFeed(url, { serviceHost })).requestStatus,
+    "SUCCESS",
+  );
+  await assert.rejects(
+    fetchExternalPage(url, { serviceHost }),
+    FeedRequestFetchException,
+  );
+  assert.equal(requests, 1);
+});
+
+it("allows an explicitly configured external range without allowing private feeds", async (t) => {
+  const { serviceHost } = await createTestApp(t, { allowedFeedIpRanges: "", allowedExternalIpRanges: "127.0.0.0/8" });
+  let requests = 0;
+  const origin = createServer((_request, response) => { requests++; response.end("private page"); });
+  t.after(() => origin[Symbol.asyncDispose]());
+  origin.listen(0, "127.0.0.1");
+  await once(origin, "listening");
+  const address = origin.address();
+  assert(address && typeof address === "object");
+  const url = `http://127.0.0.1:${address.port}/page`;
+  assert.equal((await fetchExternalPage(url, { serviceHost })).body, "private page");
+  await assert.rejects(fetchFeed(url, { serviceHost }), FeedRequestFetchException);
+  assert.equal(requests, 1);
+});
+
+it("shares guarded external-content cache entries across service instances", async (t) => {
+  const requests = new Map<string, Request>();
+  const first = await createTestApp(t, { allowedFeedIpRanges: "", requests });
+  const second = await createTestApp(t, { allowedFeedIpRanges: "", requests });
+  const agent = new MockAgent();
+  agent.disableNetConnect();
+  let originRequests = 0;
+  agent
+    .get("http://8.8.8.8")
+    .intercept({ path: "/page" })
+    .reply(() => {
+      originRequests++;
+      return { statusCode: 200, data: "external page" };
+    });
+  const dispatch = mock.method(
+    publicAddressDispatcher,
+    "dispatch",
+    agent.dispatch.bind(agent),
+  );
+  try {
+    assert.equal(
+      (
+        await fetchExternalPage("http://8.8.8.8/page", {
+          serviceHost: first.serviceHost,
+        })
+      ).body,
+      "external page",
+    );
+    assert.equal(
+      (
+        await fetchExternalPage("http://8.8.8.8/page", {
+          serviceHost: second.serviceHost,
+        })
+      ).body,
+      "external page",
+    );
+    assert.equal(originRequests, 1);
+  } finally {
+    dispatch.mock.restore();
+    await agent.close();
+  }
+});
+
+it("does not reuse cached content after the address policy becomes stricter", async (t) => {
+  const requests = new Map<string, Request>();
+  const first = await createTestApp(t, { allowedFeedIpRanges: "", requests });
+  const second = await createTestApp(t, {
+    allowedFeedIpRanges: "",
+    blockedIpRanges: "8.8.8.0/24",
+    requests,
+  });
+  const agent = new MockAgent();
+  agent.disableNetConnect();
+  agent
+    .get("http://8.8.8.8")
+    .intercept({ path: "/page" })
+    .reply(200, "external page");
+  const dispatch = mock.method(
+    publicAddressDispatcher,
+    "dispatch",
+    agent.dispatch.bind(agent),
+  );
+  try {
+    assert.equal(
+      (
+        await fetchExternalPage("http://8.8.8.8/page", {
+          serviceHost: first.serviceHost,
+        })
+      ).body,
+      "external page",
+    );
+    await assert.rejects(
+      fetchExternalPage("http://8.8.8.8/page", {
+        serviceHost: second.serviceHost,
+      }),
+      FeedRequestFetchException,
+    );
+  } finally {
+    dispatch.mock.restore();
+    await agent.close();
+  }
+});
+
+it("fails closed when the feed-requests service predates guarded endpoints", async (t) => {
+  const paths: string[] = [];
+  const oldServer = createServer((request, response) => {
+    paths.push(request.url || "");
+    response.writeHead(404, { "content-type": "application/json" }).end("{}");
+  });
+  t.after(() => oldServer[Symbol.asyncDispose]());
+  oldServer.listen(0, "127.0.0.1");
+  await once(oldServer, "listening");
+  const address = oldServer.address();
+  assert(address && typeof address === "object");
+  const serviceHost = `http://127.0.0.1:${address.port}/v1/feed-requests`;
+  for (const fetchRequest of [
+    fetchFeed,
+    fetchFeedForDeliveryPreview,
+    fetchExternalPage,
+  ]) {
+    await assert.rejects(
+      fetchRequest("http://127.0.0.1/secret", { serviceHost }),
+      FeedRequestServerStatusException,
+    );
+  }
+  assert.deepEqual(paths, [
+    "/v1/feed-requests/guarded",
+    "/v1/feed-requests/guarded-delivery-preview",
+    "/v1/feed-requests/external-content",
+  ]);
+});

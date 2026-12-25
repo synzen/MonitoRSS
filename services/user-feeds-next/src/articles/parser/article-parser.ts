@@ -19,13 +19,7 @@ import {
   type PostProcessParserRule,
   ARTICLE_FIELD_DELIMITER,
 } from "./types";
-import {
-  injectExternalContent,
-  type ExternalFeedProperty,
-  type ExternalFetchFn,
-} from "./inject-external-content";
-import { MAX_ARTICLE_INJECTION_ARTICLE_COUNT } from "../../shared/constants";
-import { chunkArray, logger } from "../../shared/utils";
+import { logger } from "../../shared/utils";
 
 // Setup dayjs plugins
 dayjs.extend(timezone);
@@ -198,8 +192,6 @@ export async function parseArticlesFromXml(
     timeout?: number;
     formatOptions?: UserFeedFormatOptions;
     useParserRules?: PostProcessParserRule[];
-    externalFeedProperties?: ExternalFeedProperty[];
-    externalFetchFn?: ExternalFetchFn;
     lightweight?: boolean;
   } = {}
 ): Promise<ParseArticlesResult> {
@@ -313,32 +305,6 @@ export async function parseArticlesFromXml(
           }
 
           idHashes.add(idHash);
-        }
-
-        // Inject external content if configured (skip in lightweight mode)
-        if (
-          !options.lightweight &&
-          options.externalFeedProperties?.length &&
-          options.externalFetchFn &&
-          mappedArticles.length <= MAX_ARTICLE_INJECTION_ARTICLE_COUNT
-        ) {
-          logger.debug(
-            `Injecting external content for ${mappedArticles.length} articles with ${options.externalFeedProperties.length} properties`
-          );
-
-          // Process in chunks of 25 with 1s delay between chunks
-          const chunkedArticles = chunkArray(mappedArticles, 25);
-
-          for (const chunk of chunkedArticles) {
-            await injectExternalContent(
-              chunk,
-              options.externalFeedProperties,
-              options.externalFetchFn
-            );
-            await new Promise((res) => setTimeout(res, 1000));
-          }
-
-          logger.debug(`External content injection complete`);
         }
 
         resolve({

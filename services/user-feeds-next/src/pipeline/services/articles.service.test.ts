@@ -83,3 +83,40 @@ describe("findOrFetchFeedArticles URL passthrough", () => {
     assert.strictEqual(body.url, feedUrl);
   });
 });
+
+describe("findOrFetchFeedArticles external content caching", () => {
+  it("re-enriches cached articles and returns current errors without stale content", async () => {
+    const cached = new Map<string, string>();
+    const store = {
+      get: async (key: string) => cached.get(key) ?? null,
+      set: async (key: string, value: string) => { cached.set(key, value); },
+    } as ParsedArticlesCacheStore;
+    const originalFetch = globalThis.fetch;
+    let feedRequests = 0;
+    let externalRequests = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const isExternal = String(input).endsWith("/external-content");
+      if (isExternal) {
+        externalRequests++;
+        return new Response(JSON.stringify(externalRequests === 1
+          ? { requestStatus: "SUCCESS", response: { statusCode: 200, body: "<p>previous content</p>" } }
+          : { requestStatus: "FETCH_ERROR" }), { status: 200 });
+      }
+      feedRequests++;
+      return new Response(JSON.stringify({ requestStatus: "SUCCESS", response: { statusCode: 200, body: `<rss><channel><title>t</title><item><guid>one</guid><title>Article</title><link>https://example.com/article</link></item></channel></rss>` } }), { status: 200 });
+    }) as typeof fetch;
+    try {
+      const options = { feedRequestsServiceHost, parsedArticlesCacheStore: store,
+        externalFeedProperties: [{ sourceField: "link", label: "content", cssSelector: "p" }] };
+      const first = await findOrFetchFeedArticles("https://example.com/feed", options);
+      const second = await findOrFetchFeedArticles("https://example.com/feed", options);
+      assert.equal(first.output.articles[0]?.flattened["external::link::content0"], "<p>previous content</p>");
+      assert.equal(second.output.articles[0]?.flattened["external::link::content0"], undefined);
+      assert.equal(second.output.externalContentErrors?.[0]?.errorType, "FETCH_FAILED");
+      assert.equal(feedRequests, 1);
+      assert.equal(externalRequests, 2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

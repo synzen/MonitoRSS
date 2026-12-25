@@ -21,7 +21,6 @@ import {
 const API_KEY = process.env.USER_FEEDS_FEED_REQUESTS_API_KEY || "";
 
 interface FeedFetchContext {
-  requirePublicAddress?: boolean;
   lookupDetails?: FeedRequestLookupDetails | null;
   usePlatformProvider?: boolean;
   requestBudget?: RequestBudget;
@@ -42,7 +41,6 @@ function getFetchContext(options: FeedFetchOptions): FeedFetchContext {
     lookupDetails: options.lookupDetails,
     usePlatformProvider: options.usePlatformProvider,
     requestBudget: options.requestBudget,
-    requirePublicAddress: options.requirePublicAddress,
   };
 }
 
@@ -73,7 +71,26 @@ export async function fetchFeed(
   url: string,
   options: FeedFetchOptions,
 ): Promise<FetchFeedResult> {
-  const serviceHost = options.serviceHost;
+  return fetchFeedFromEndpoint(
+    url,
+    options,
+    `${options.serviceHost.replace(/\/$/, "")}/guarded`,
+  );
+}
+
+export async function fetchExternalPage(
+  url: string,
+  options: FeedFetchOptions,
+): Promise<FetchFeedResult> {
+  const endpoint = `${options.serviceHost.replace(/\/$/, "")}/external-content`;
+  return fetchFeedFromEndpoint(url, options, endpoint);
+}
+
+async function fetchFeedFromEndpoint(
+  url: string,
+  options: FeedFetchOptions,
+  endpoint: string,
+): Promise<FetchFeedResult> {
   let response: Response;
 
   try {
@@ -88,20 +105,15 @@ export async function fetchFeed(
     };
     response = await pRetry(
       async () =>
-        fetch(
-          options.requirePublicAddress
-            ? `${serviceHost.replace(/\/$/, "")}/external-content`
-            : serviceHost,
-          {
-            method: "POST",
-            body: JSON.stringify(requestBody),
-            headers: {
-              "content-type": "application/json",
-              accept: "application/json",
-              "api-key": API_KEY,
-            },
-          } as RequestInit,
-        ),
+        fetch(endpoint, {
+          method: "POST",
+          body: JSON.stringify(requestBody),
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json",
+            "api-key": API_KEY,
+          },
+        } as RequestInit),
       {
         retries: options?.retries ?? 2,
         randomize: true,
@@ -212,9 +224,6 @@ export async function fetchFeedForDeliveryPreview(
   url: string,
   options: FeedFetchOptions,
 ): Promise<FetchFeedResult> {
-  if (options.requirePublicAddress) {
-    return fetchFeed(url, options);
-  }
   const serviceHost = options.serviceHost;
   let response: Response;
 
@@ -230,8 +239,8 @@ export async function fetchFeedForDeliveryPreview(
     };
 
     const endpointUrl = serviceHost.endsWith("/")
-      ? `${serviceHost}delivery-preview`
-      : `${serviceHost}/delivery-preview`;
+      ? `${serviceHost}guarded-delivery-preview`
+      : `${serviceHost}/guarded-delivery-preview`;
 
     response = await pRetry(
       async () =>

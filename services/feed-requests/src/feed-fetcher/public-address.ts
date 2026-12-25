@@ -3,65 +3,111 @@ import { isIP } from 'node:net';
 import ipaddr from 'ipaddr.js';
 import { Agent } from 'undici';
 
-function isPublicAddress(address: string): boolean {
-  if (!ipaddr.isValid(address)) {
-    return false;
-  }
+type AddressRange = [ipaddr.IPv4 | ipaddr.IPv6, number];
 
-  const parsed = ipaddr.process(address);
-
-  if (parsed.range() !== 'unicast') {
-    return false;
-  }
-
-  if (parsed.kind() === 'ipv6') {
-    return (parsed as ipaddr.IPv6).match(
-      ipaddr.parseCIDR('2000::/3') as [ipaddr.IPv6, number],
-    );
-  }
-
-  return true;
+export function parseAddressRanges(value: string): AddressRange[] {
+  return value
+    .split(',')
+    .map((range) => range.trim())
+    .filter(Boolean)
+    .map((range) => ipaddr.parseCIDR(range));
 }
 
-export function assertPublicUrl(url: URL): void {
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Invalid external content protocol');
-  }
+export function createAddressPolicy(
+  allowedRanges: AddressRange[] = [],
+  blockedRanges: AddressRange[] = [],
+) {
+  const matches = (
+    address: ipaddr.IPv4 | ipaddr.IPv6,
+    ranges: AddressRange[],
+  ) =>
+    ranges.some(([network, prefix]) => {
+      if (address instanceof ipaddr.IPv4 && network instanceof ipaddr.IPv4) {
+        return address.match(network, prefix);
+      }
 
-  const hostname = url.hostname.replace(/^\[|\]$/g, '');
+      if (address instanceof ipaddr.IPv6 && network instanceof ipaddr.IPv6) {
+        return address.match(network, prefix);
+      }
 
-  if (isIP(hostname) && !isPublicAddress(hostname)) {
-    throw new Error('External content address is not public');
-  }
-}
+      return false;
+    });
 
-export const publicAddressDispatcher = new Agent({
-  connect: {
-    lookup(hostname, options, callback) {
-      lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
-        if (error) {
-          return callback(error, '', 4);
-        }
+  const isAllowed = (value: string) => {
+    if (!ipaddr.isValid(value)) {
+      return false;
+    }
 
-        if (
-          !addresses.length ||
-          addresses.some(({ address }) => !isPublicAddress(address))
-        ) {
-          return callback(
-            new Error('External content address is not public'),
-            '',
-            4,
-          );
-        }
+    const original = ipaddr.parse(value);
+    const address = ipaddr.process(value);
 
-        if (options.all) {
-          return callback(null, addresses);
-        }
+    if (matches(original, blockedRanges) || matches(address, blockedRanges)) {
+      return false;
+    }
 
-        const selected = addresses[0]!;
+    if (matches(original, allowedRanges) || matches(address, allowedRanges)) {
+      return true;
+    }
 
-        return callback(null, selected.address, selected.family);
-      });
+    if (address.range() !== 'unicast') {
+      return false;
+    }
+
+    if (address.kind() === 'ipv6') {
+      return (address as ipaddr.IPv6).match(
+        ipaddr.parseCIDR('2000::/3') as [ipaddr.IPv6, number],
+      );
+    }
+
+    return true;
+  };
+
+  const assertUrl = (url: URL) => {
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error('Invalid outbound URL protocol');
+    }
+
+    const hostname = url.hostname.replace(/^\[|\]$/g, '');
+
+    if (isIP(hostname) && !isAllowed(hostname)) {
+      throw new Error('Outbound address is not allowed');
+    }
+  };
+
+  const dispatcher = new Agent({
+    connect: {
+      lookup(hostname, options, callback) {
+        lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
+          if (error) {
+            return callback(error, '', 4);
+          }
+
+          if (
+            !addresses.length ||
+            addresses.some(({ address }) => !isAllowed(address))
+          ) {
+            return callback(
+              new Error('Outbound address is not allowed'),
+              '',
+              4,
+            );
+          }
+
+          if (options.all) {
+            return callback(null, addresses);
+          }
+
+          const selected = addresses[0]!;
+
+          return callback(null, selected.address, selected.family);
+        });
+      },
     },
-  },
-});
+  });
+
+  return { assertUrl, dispatcher };
+}
+
+const publicPolicy = createAddressPolicy();
+export const assertPublicUrl = publicPolicy.assertUrl;
+export const publicAddressDispatcher = publicPolicy.dispatcher;

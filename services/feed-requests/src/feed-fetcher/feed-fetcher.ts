@@ -4,8 +4,13 @@ import { deflate, inflate, gunzip } from 'zlib';
 import { promisify } from 'util';
 import { createHash, randomUUID } from 'crypto';
 import iconv from 'iconv-lite';
-import { request, interceptors, getGlobalDispatcher } from 'undici';
-import { assertPublicUrl, publicAddressDispatcher } from './public-address';
+import { request } from 'undici';
+import {
+  assertPublicUrl,
+  publicAddressDispatcher,
+  createAddressPolicy,
+  parseAddressRanges,
+} from './public-address';
 import type { ObjectFileStorageService } from '../object-file-storage/object-file-storage';
 import type { CacheStorageService } from '../cache-storage/cache-storage';
 import { resolveUserAgentForUrl } from './user-agent';
@@ -125,7 +130,8 @@ const convertFetchOptionsForHashKey = (options: FetchOptions) => {
 };
 
 interface FetchOptions {
-  requirePublicAddress?: boolean;
+  outboundPurpose?: 'feed' | 'external';
+  networkPolicyId?: string;
   headers?: Record<string, string>;
   proxyUri?: string;
   // POST support for platform provider adapters reaching vendor APIs.
@@ -150,6 +156,10 @@ interface FetchError extends Error {
 }
 
 export interface FeedFetcherService {
+  canReuseCachedResponse(
+    request: Pick<Request, 'fetchOptions'>,
+    purpose: 'feed' | 'external',
+  ): boolean;
   getLatestRequest(params: {
     url: string;
     lookupKey: string | undefined;
@@ -180,7 +190,7 @@ export interface FeedFetcherService {
       source: RequestSource | undefined;
       usePlatformProvider?: boolean;
       beforePlatformFetch?: () => Promise<void>;
-      requirePublicAddress?: boolean;
+      outboundPurpose?: 'feed' | 'external';
     },
   ): Promise<{
     request: PartitionedRequestInsert;
@@ -202,6 +212,9 @@ class RequestBudgetFailure extends Error {
 export function createFeedFetcherService({
   defaultUserAgent,
   requestTimeoutMs,
+  allowedFeedIpRanges = '',
+  allowedExternalIpRanges = '',
+  blockedIpRanges = '',
   platformResponseFreshnessSeconds,
   objectFileStorage,
   cacheStorage,
@@ -210,6 +223,9 @@ export function createFeedFetcherService({
 }: {
   defaultUserAgent: string;
   requestTimeoutMs: number;
+  allowedFeedIpRanges?: string;
+  allowedExternalIpRanges?: string;
+  blockedIpRanges?: string;
   platformResponseFreshnessSeconds?: number;
   objectFileStorage: ObjectFileStorageService;
   cacheStorage: CacheStorageService;
@@ -219,6 +235,30 @@ export function createFeedFetcherService({
   ) => PlatformProviderRouter;
 }): FeedFetcherService {
   const feedRequestTimeoutMs = requestTimeoutMs;
+  const allowedRanges = parseAddressRanges(allowedFeedIpRanges);
+  const allowedExternalRanges = parseAddressRanges(allowedExternalIpRanges);
+  const blockedRanges = parseAddressRanges(blockedIpRanges);
+  const feedPolicy =
+    allowedRanges.length || blockedRanges.length
+      ? createAddressPolicy(allowedRanges, blockedRanges)
+      : { assertUrl: assertPublicUrl, dispatcher: publicAddressDispatcher };
+  const externalPolicy =
+    allowedExternalRanges.length || blockedRanges.length
+      ? createAddressPolicy(allowedExternalRanges, blockedRanges)
+      : { assertUrl: assertPublicUrl, dispatcher: publicAddressDispatcher };
+  const policyId = (purpose: 'feed' | 'external') =>
+    createHash('sha256')
+      .update(
+        JSON.stringify({
+          version: 1,
+          allowed:
+            purpose === 'external'
+              ? allowedExternalIpRanges
+              : allowedFeedIpRanges,
+          blocked: blockedIpRanges,
+        }),
+      )
+      .digest('hex');
 
   const decodeStoredResponseText = async (
     request: Request,
@@ -249,6 +289,9 @@ export function createFeedFetcherService({
   let platformSourceRouter: PlatformProviderRouter | null = null;
 
   const service: FeedFetcherService = {
+    canReuseCachedResponse(request, purpose) {
+      return request.fetchOptions?.networkPolicyId === policyId(purpose);
+    },
     async getLatestRequest({ url, lookupKey }) {
       const request =
         await partitionedRequestsStore.getLatestRequestWithResponseBody(
@@ -322,7 +365,8 @@ export function createFeedFetcherService({
         explicitUserAgent || resolveUserAgentForUrl(url, defaultUserAgent);
 
       const fetchOptions: FetchOptions = {
-        requirePublicAddress: options?.requirePublicAddress,
+        outboundPurpose: options?.outboundPurpose ?? 'feed',
+        networkPolicyId: policyId(options?.outboundPurpose ?? 'feed'),
         headers: {
           'user-agent': resolvedUserAgent,
           accept: resolveAcceptHeaderForUrl(url),
@@ -378,7 +422,7 @@ export function createFeedFetcherService({
           }
         })();
         const platformRoute =
-          !options?.requirePublicAddress &&
+          options?.outboundPurpose !== 'external' &&
           matchedPlatformRoute &&
           (options?.usePlatformProvider ||
             matchedPlatformRoute.identity.platform === 'reddit')
@@ -711,7 +755,7 @@ export function createFeedFetcherService({
         });
       }
 
-      const requestOptions = {
+      let requestOptions = {
         headers: useOptions.headers,
         method: options?.method,
         body: options?.body,
@@ -720,36 +764,62 @@ export function createFeedFetcherService({
       let r: Awaited<ReturnType<typeof request>>;
 
       try {
-        if (options?.requirePublicAddress) {
+        {
+          const policy =
+            options?.outboundPurpose === 'external'
+              ? externalPolicy
+              : feedPolicy;
           let current = new URL(url);
 
           for (let redirects = 0; ; redirects++) {
-            assertPublicUrl(current);
+            policy.assertUrl(current);
             r = await request(current, {
               ...requestOptions,
-              dispatcher: publicAddressDispatcher,
+              dispatcher: policy.dispatcher,
             });
 
-            if (![301, 302, 303, 307, 308].includes(r.statusCode)) {
+            if (![300, 301, 302, 303, 307, 308].includes(r.statusCode)) {
               break;
             }
 
             const location = r.headers.location;
-            await r.body.dump();
 
             if (typeof location !== 'string' || redirects >= 10) {
-              throw new Error('Invalid redirect');
+              break;
             }
 
-            current = new URL(location, current);
+            await r.body.dump();
+            const next = new URL(location, current);
+            const method = requestOptions.method?.toUpperCase();
+            const removeBody =
+              r.statusCode === 303 ||
+              ((r.statusCode === 301 || r.statusCode === 302) &&
+                method === 'POST');
+            const headers = Object.fromEntries(
+              Object.entries(requestOptions.headers).filter(([name]) => {
+                const lower = name.toLowerCase();
+
+                return (
+                  lower !== 'host' &&
+                  !(removeBody && lower.startsWith('content-')) &&
+                  !(
+                    next.origin !== current.origin &&
+                    ['authorization', 'cookie', 'proxy-authorization'].includes(
+                      lower,
+                    )
+                  )
+                );
+              }),
+            );
+            requestOptions = {
+              ...requestOptions,
+              headers,
+              method:
+                removeBody && method !== 'HEAD' ? 'GET' : requestOptions.method,
+              body: removeBody ? undefined : requestOptions.body,
+            };
+            current = next;
           }
-        } else {
-          r = await request(url, {
-            ...requestOptions,
-            dispatcher: getGlobalDispatcher().compose(
-              interceptors.redirect({ maxRedirections: 10 }),
-            ),
-          });
         }
       } finally {
         clearTimeout(timer);

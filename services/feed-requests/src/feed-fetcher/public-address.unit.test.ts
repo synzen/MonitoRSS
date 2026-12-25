@@ -2,7 +2,12 @@ import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import dns from 'node:dns';
 import { fetch, MockAgent } from 'undici';
-import { assertPublicUrl, publicAddressDispatcher } from './public-address';
+import {
+  assertPublicUrl,
+  publicAddressDispatcher,
+  createAddressPolicy,
+  parseAddressRanges,
+} from './public-address';
 import { createFeedFetcherService } from './feed-fetcher';
 
 describe('external content address guard', () => {
@@ -51,6 +56,17 @@ describe('external content address guard', () => {
     }
   });
 
+  it('applies configured allow and block ranges to IPv4-mapped addresses', () => {
+    const policy = createAddressPolicy(
+      parseAddressRanges('10.0.0.0/8'),
+      parseAddressRanges('10.2.0.0/16,11.254.0.0/16'),
+    );
+    assert.doesNotThrow(() => policy.assertUrl(new URL('http://10.1.0.1/')));
+    assert.throws(() => policy.assertUrl(new URL('http://[::ffff:10.2.0.1]/')));
+    assert.throws(() => policy.assertUrl(new URL('http://11.254.0.2/')));
+    assert.throws(() => parseAddressRanges('not-a-range'));
+  });
+
   it('rejects a redirect to a private address before requesting it', async () => {
     const agent = new MockAgent();
     agent.disableNetConnect();
@@ -76,10 +92,59 @@ describe('external content address guard', () => {
     try {
       await assert.rejects(
         service.fetchFeedResponse('https://example.com/', {
-          requirePublicAddress: true,
+          outboundPurpose: 'external',
         }),
       );
       assert.equal(dispatch.mock.callCount(), 1);
+    } finally {
+      dispatch.mock.restore();
+      await agent.close();
+    }
+  });
+
+  it('drops credentials and changes POST to GET on a cross-origin redirect', async () => {
+    const agent = new MockAgent();
+    agent.disableNetConnect();
+    agent
+      .get('https://example.com')
+      .intercept({ path: '/', method: 'POST' })
+      .reply(302, '', {
+        headers: { location: 'https://example.org/target' },
+      });
+    let redirectedHeaders: Record<string, string> = {};
+    agent
+      .get('https://example.org')
+      .intercept({ path: '/target', method: 'GET' })
+      .reply((options) => {
+        redirectedHeaders = options.headers as Record<string, string>;
+
+        return { statusCode: 200, data: 'ok' };
+      });
+    const dispatch = mock.method(
+      publicAddressDispatcher,
+      'dispatch',
+      agent.dispatch.bind(agent),
+    );
+    const service = createFeedFetcherService({
+      defaultUserAgent: 'test',
+      requestTimeoutMs: 1000,
+      objectFileStorage: {} as never,
+      cacheStorage: {} as never,
+      partitionedRequestsStore: {} as never,
+    });
+
+    try {
+      const response = await service.fetchFeedResponse('https://example.com/', {
+        method: 'POST',
+        body: 'secret',
+        headers: {
+          authorization: 'Bearer secret',
+          'content-type': 'text/plain',
+        },
+      });
+      assert.equal(await response.text(), 'ok');
+      assert.equal(redirectedHeaders.authorization, undefined);
+      assert.equal(redirectedHeaders['content-type'], undefined);
     } finally {
       dispatch.mock.restore();
       await agent.close();

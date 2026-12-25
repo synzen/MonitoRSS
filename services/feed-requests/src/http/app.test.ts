@@ -92,6 +92,7 @@ function createMockStoredRequest(
 
 function createMockDeps() {
   const feedFetcher = {
+    canReuseCachedResponse: mock.fn(() => true),
     fetchAndSaveResponse: mock.fn<any>(),
     getLatestRequest: mock.fn<any>(),
     getLatestRequestNon304: mock.fn<any>(),

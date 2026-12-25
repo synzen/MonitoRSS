@@ -1,7 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { createFetchFeedFlow } from './fetch-feed';
-import { fetchFeedInputSchema } from './schemas';
+import {
+  fetchFeedInputSchema,
+  fetchFeedDeliveryPreviewInputSchema,
+} from './schemas';
 import { RequestStatus } from './types';
 
 describe('external content cache', () => {
@@ -9,6 +12,7 @@ describe('external content cache', () => {
     const stored = new Map<string, unknown>();
     let fetches = 0;
     const feedFetcher = {
+      canReuseCachedResponse: () => true,
       getLatestRequest: async ({ lookupKey }: { lookupKey?: string }) =>
         stored.get(lookupKey || '') || null,
       getLatestRequestNon304: async () => null,
@@ -17,10 +21,10 @@ describe('external content cache', () => {
         _url: string,
         options: {
           lookupDetails: { key: string };
-          requirePublicAddress: boolean;
+          outboundPurpose: string;
         },
       ) => {
-        assert.equal(options.requirePublicAddress, true);
+        assert.equal(options.outboundPurpose, 'external');
         fetches++;
         const request = {
           status: RequestStatus.OK,
@@ -38,10 +42,10 @@ describe('external content cache', () => {
     const flow = createFetchFeedFlow({
       feedFetcher: feedFetcher as never,
       partitionedRequestsStore: { flushInserts: async () => {} } as never,
+      cacheNamespaceSecret: 'test-secret',
     });
     const input = fetchFeedInputSchema.parse({
       url: 'https://example.com/',
-      requirePublicAddress: true,
     });
     stored.set('https://example.com/', {
       request: {
@@ -52,13 +56,48 @@ describe('external content cache', () => {
       decodedResponseText: 'old content',
     });
     assert.equal(
-      (await flow.fetchFeed(input)).response?.body,
+      (await flow.fetchExternalContent(input)).response?.body,
       'public content',
     );
     assert.equal(
-      (await flow.fetchFeed(input)).response?.body,
+      (await flow.fetchExternalContent(input)).response?.body,
       'public content',
     );
     assert.equal(fetches, 1);
   });
+});
+
+it('does not use an unguarded cached body for a guarded 304 response', async () => {
+  const guardedRequest = {
+    createdAt: new Date(),
+    status: RequestStatus.OK,
+    fetchOptions: { networkPolicyId: 'current' },
+    response: { statusCode: 304 },
+  };
+  const flow = createFetchFeedFlow({
+    cacheNamespaceSecret: 'test-secret',
+    feedFetcher: {
+      canReuseCachedResponse: (request: {
+        fetchOptions?: { networkPolicyId?: string };
+      }) => request.fetchOptions?.networkPolicyId === 'current',
+      decodeResponseContent: async () => {
+        assert.fail('unguarded content must not be decoded');
+      },
+    } as never,
+    partitionedRequestsStore: {
+      getLatestRequestAnyStatus: async () => guardedRequest,
+      getLatestRequestWithResponseBody: async () => ({
+        ...guardedRequest,
+        fetchOptions: {},
+        response: { statusCode: 200, content: 'legacy secret' },
+      }),
+    } as never,
+  });
+  const input = fetchFeedDeliveryPreviewInputSchema.parse({
+    url: 'https://example.com/feed.xml',
+  });
+  assert.equal(
+    (await flow.fetchFeedDeliveryPreview(input)).requestStatus,
+    'FETCH_ERROR',
+  );
 });

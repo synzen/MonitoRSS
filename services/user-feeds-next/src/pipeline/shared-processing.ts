@@ -1,5 +1,6 @@
 import type { RequestBudget } from "@monitorss/contracts";
-import { fetchExternalContent } from "../articles/parser/fetch-external-content";
+import { fetchExternalContent } from "../feed-fetcher/fetch-external-content";
+import { enrichExternalContent } from "./services/enrich-external-content";
 /**
  * Shared feed processing logic used by both the production feed event handler
  * and the diagnostic API. This ensures consistent behavior between both paths.
@@ -181,23 +182,23 @@ async function fetchAndParseFeedImpl(
   // 3. Parse articles
   const parserRules = getParserRules({ url: options.feed.url });
 
-  const externalFetchFn = options.feed.externalProperties?.length
-    ? (url: string) =>
-        fetchExternalContent(url, options.feedRequestsServiceHost, doFetch)
-    : undefined;
-
   try {
     const result = await doParse(response.body, {
       timeout: 10000,
       formatOptions: options.feed.formatOptions,
       useParserRules: parserRules,
-      externalFeedProperties: options.feed.externalProperties,
-      externalFetchFn,
     });
+
+    const enriched = await enrichExternalContent(
+      result.articles,
+      options.feed.externalProperties ?? [],
+      (url) => fetchExternalContent(url, options.feedRequestsServiceHost),
+      { mode: "delivery" },
+    );
 
     return {
       status: "success",
-      articles: result.articles,
+      articles: enriched.articles,
       bodyHash: response.bodyHash,
     };
   } catch (err) {

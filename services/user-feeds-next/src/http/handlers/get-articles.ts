@@ -30,11 +30,9 @@ import {
   CustomPlaceholderRegexEvalException,
   FiltersRegexEvalException,
 } from "../../formatting/exceptions";
-import {
-  enrichFlattenedArticle,
-  injectExternalContent,
-} from "../../articles/parser";
-import { fetchExternalContent } from "../../articles/parser/fetch-external-content";
+import { enrichFlattenedArticle } from "../../articles/parser";
+import { fetchExternalContent } from "../../feed-fetcher/fetch-external-content";
+import { enrichExternalContent } from "../../pipeline/services/enrich-external-content";
 import {
   evaluateExpression,
   buildFilterReferences,
@@ -158,15 +156,11 @@ export async function handleGetArticles(
         },
       });
 
-      const paginatedArticles = selectedArticles.map((article) => ({
-        ...article,
-        flattened: { ...article.flattened },
-      }));
-      const externalContentErrors = await injectExternalContent(
-        paginatedArticles,
+      const { articles: paginatedArticles, errors: externalContentErrors } = await enrichExternalContent(
+        selectedArticles,
         input.formatter.externalProperties ?? [],
         (url) => fetchExternalContent(url, feedRequestsServiceHost),
-        { includeHtmlInErrors: input.includeHtmlInErrors },
+        { mode: "preview", includeHtmlInErrors: input.includeHtmlInErrors },
       );
 
       // Step 2: Enrich the paginated subset with extracted::/processed:: fields

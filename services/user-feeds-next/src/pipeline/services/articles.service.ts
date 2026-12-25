@@ -1,5 +1,6 @@
 import type { RequestBudget } from "@monitorss/contracts";
-import { fetchExternalContent } from "../../articles/parser/fetch-external-content";
+import { fetchExternalContent } from "../../feed-fetcher/fetch-external-content";
+import { enrichExternalContent } from "./enrich-external-content";
 /**
  * Articles service for fetching and parsing RSS articles.
  * Matches user-feeds ArticlesService behavior.
@@ -7,7 +8,6 @@ import { fetchExternalContent } from "../../articles/parser/fetch-external-conte
 
 import { fetchFeed, FeedResponseRequestStatus } from "../../feed-fetcher";
 import {
-  injectExternalContent,
   InvalidFeedException,
   parseArticlesFromXml,
   type Article,
@@ -117,6 +117,12 @@ export async function findOrFetchFeedArticles(
   );
 
   if (cachedArticles) {
+    const enriched = await enrichExternalContent(
+      cachedArticles.articles,
+      options.lightweight ? [] : options.externalFeedProperties ?? [],
+      (articleUrl) => fetchExternalContent(articleUrl, options.feedRequestsServiceHost),
+      { mode: "preview", includeHtmlInErrors: options.includeHtmlInErrors },
+    );
     // Deliberately do NOT slide the TTL on read. The cache entry must expire
     // relative to when it was written so the listing cannot be pinned to a stale
     // snapshot indefinitely by repeated reads (e.g. reopening the article
@@ -124,8 +130,9 @@ export async function findOrFetchFeedArticles(
     // the feed and fail the "does this article exist" lookup in preview/delivery.
     return {
       output: {
-        articles: cachedArticles.articles,
+        articles: enriched.articles,
         feed: cachedArticles.feed ?? {},
+        externalContentErrors: enriched.errors.length ? enriched.errors : undefined,
       },
       url,
       attemptedToResolveFromHtml: false,
@@ -192,23 +199,26 @@ export async function findOrFetchFeedArticles(
     throw err;
   }
 
+  const parsedArticles = articles;
   // Inject external content if external properties are specified (skip in lightweight mode)
   let externalContentErrors: ExternalContentError[] = [];
   if (!options.lightweight && options.externalFeedProperties?.length) {
-    externalContentErrors = await injectExternalContent(
+    const enriched = await enrichExternalContent(
       articles,
       options.externalFeedProperties,
       (articleUrl) =>
         fetchExternalContent(articleUrl, options.feedRequestsServiceHost),
-      { includeHtmlInErrors: options.includeHtmlInErrors },
+      { mode: "preview", includeHtmlInErrors: options.includeHtmlInErrors },
     );
+    articles = enriched.articles;
+    externalContentErrors = enriched.errors;
   }
 
   // Store in cache for future requests
   await setFeedArticlesInCache(parsedArticlesCacheStore, {
     url: resolvedUrl,
     options: cacheKeyOptions,
-    data: { articles, feed },
+    data: { articles: parsedArticles, feed },
   });
 
   return {

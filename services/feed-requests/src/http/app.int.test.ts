@@ -1,7 +1,7 @@
 import { deflate } from 'zlib';
 import { promisify } from 'util';
 import dayjs from 'dayjs';
-import { after, afterEach, before, describe, it } from 'node:test';
+import { after, afterEach, before, describe, it, mock } from 'node:test';
 import assert from 'node:assert';
 import type { FastifyInstance } from 'fastify';
 import { createApp } from './app';
@@ -54,6 +54,7 @@ describe('HTTP app (Integration)', () => {
       cacheStorage: {} as never,
       partitionedRequestsStore: store,
     });
+    mock.method(feedFetcher, 'canReuseCachedResponse', () => true);
     const hostRateLimiter = createHostRateLimiterService({} as never);
 
     app = createApp({
@@ -72,6 +73,7 @@ describe('HTTP app (Integration)', () => {
   });
 
   after(async () => {
+    mock.restoreAll();
     await app.close();
     await teardownPostgresTests();
   });
