@@ -24,7 +24,19 @@ const server = createServer((req, res) => {
     req.url || "/",
     `http://localhost:${MOCK_RSS_SERVER_PORT}`,
   );
-  if (parsedUrl.pathname === "/feed.xml") {
+  if (parsedUrl.pathname === "/network-policy-feed.xml") {
+    const articleUrl = `http://${req.headers.host}/network-policy-article`;
+    res.writeHead(200, { "Content-Type": "application/rss+xml" });
+    res.end(`<?xml version="1.0"?><rss version="2.0"><channel>
+      <title>Network policy test feed</title><link>${articleUrl}</link><description>Test feed</description>
+      <item><guid>network-policy-article</guid><title>Network policy article</title><link>${articleUrl}</link></item>
+    </channel></rss>`);
+  } else if (parsedUrl.pathname === "/network-policy-article") {
+    res.writeHead(200, { "Content-Type": "text/html" });
+    res.end(
+      "<html><body><p class='article-content'>Private article content marker</p></body></html>",
+    );
+  } else if (parsedUrl.pathname === "/feed.xml") {
     const rss = readFileSync(
       join(__dirname, "fixtures", "test-feed.xml"),
       "utf-8",

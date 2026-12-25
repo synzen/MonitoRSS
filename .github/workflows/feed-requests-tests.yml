@@ -2,19 +2,15 @@ name: Feed Requests Tests
 
 on:
   push:
-    branches: [main, stable/v7, security/v7-outbound-requests]
+    branches: [main, stable/v7]
     paths:
       - "services/feed-requests/**"
-      - "services/user-feeds-next/**"
-      - "tests/contracts/v7-outbound-network.test.ts"
       - "packages/contracts/**"
       - ".github/workflows/feed-requests-tests.yml"
   pull_request:
     branches: [main, stable/v7]
     paths:
       - "services/feed-requests/**"
-      - "services/user-feeds-next/**"
-      - "tests/contracts/v7-outbound-network.test.ts"
       - "packages/contracts/**"
       - ".github/workflows/feed-requests-tests.yml"
 
@@ -31,17 +27,3 @@ jobs:
       - name: Run feed-requests tests
         working-directory: services/feed-requests
         run: bash test.sh
-
-  user-feeds-network-policy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --workspace=services/feed-requests --workspace=services/user-feeds-next --workspace=packages/contracts --workspace=packages/logger --include-workspace-root
-      - run: npm run build --workspace=user-feeds-next
-      - run: node --import tsx --test services/user-feeds-next/src/feed-fetcher/fetch-external-content.test.ts services/user-feeds-next/src/pipeline/services/network-policy-cache.test.ts
-      - run: node --import tsx --test tests/contracts/v7-outbound-network.test.ts

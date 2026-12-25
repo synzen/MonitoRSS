@@ -9,7 +9,10 @@ import { createAddressPolicy, parseAddressRanges } from './public-address';
 import { createApp } from '../http/app';
 
 describe('opt-in outbound network policy', () => {
+  let receivedUserAgent: string | undefined;
   const server = createServer((req, res) => {
+    receivedUserAgent = req.headers['user-agent'];
+
     if (req.url === '/redirect') {
       res.writeHead(302, { location: 'http://10.0.0.1/secret' }).end();
     } else {
@@ -80,6 +83,18 @@ describe('opt-in outbound network policy', () => {
       blockedIpRanges: '127.0.0.1/32',
     });
     await assert.rejects(guarded.fetchFeedResponse(url));
+  });
+
+  it('uses the configured user agent for guarded article requests', async () => {
+    const guarded = service({
+      enforceNetworkPolicy: true,
+      allowedExternalIpRanges: '127.0.0.1/32',
+    });
+    assert.equal(
+      await (await guarded.fetchExternalResponse(url)).text(),
+      'feed',
+    );
+    assert.equal(receivedUserAgent, 'test');
   });
 
   it('checks every redirect destination', async () => {

@@ -2,12 +2,12 @@ name: E2E Tests
 
 on:
   push:
-    branches: [main, stable/v7, security/v7-outbound-requests]
+    branches: [main, stable/v7]
     paths:
       - 'services/backend-api/**'
       - 'services/feed-requests/**'
       - 'services/user-feeds-next/**'
-      - 'e2e/tests/feeds/network-policy.spec.ts'
+      - 'e2e/**'
       - 'docker-compose.e2e.yml'
       - '.github/workflows/e2e.yml'
   pull_request:
@@ -16,7 +16,7 @@ on:
       - 'services/backend-api/**'
       - 'services/feed-requests/**'
       - 'services/user-feeds-next/**'
-      - 'e2e/tests/feeds/network-policy.spec.ts'
+      - 'e2e/**'
       - 'docker-compose.e2e.yml'
       - '.github/workflows/e2e.yml'
 
@@ -55,37 +55,33 @@ jobs:
       - name: Run E2E tests (web shard ${{ matrix.shard }}/4)
         run: npm run e2e:web -- -- --shard=${{ matrix.shard }}/4
 
+      - name: Run browser tests with private feeds blocked
+        if: matrix.shard == 1
+        env:
+          E2E_ENFORCE_NETWORK_POLICY: 'true'
+        run: npm run e2e -- tests/feeds/network-policy.spec.ts
+
+      - name: Run browser tests with private article pages blocked
+        if: matrix.shard == 1
+        env:
+          E2E_ENFORCE_NETWORK_POLICY: 'true'
+          E2E_ALLOWED_FEED_IP_RANGES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7'
+          E2E_EXPECT_PRIVATE_EXTERNAL: blocked
+        run: npm run e2e -- tests/feeds/external-content-network.spec.ts
+
+      - name: Run browser tests with a private destination allowed
+        if: matrix.shard == 1
+        env:
+          E2E_ENFORCE_NETWORK_POLICY: 'true'
+          E2E_ALLOWED_FEED_IP_RANGES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7'
+          E2E_ALLOWED_EXTERNAL_IP_RANGES: '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7'
+        run: npm run e2e -- tests/feeds/external-content-network.spec.ts
+
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: e2e-web-report-shard-${{ matrix.shard }}
-          path: |
-            e2e/playwright-report/
-            e2e/test-results/
-            e2e/logs/
-          retention-days: 30
-
-  e2e-network-policy:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      E2E_ENFORCE_NETWORK_POLICY: 'true'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci -w e2e
-      - run: npx playwright install --with-deps chromium
-      - run: npm run e2e -- tests/feeds/network-policy.spec.ts
-      - name: Upload test results
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-network-policy-report
           path: |
             e2e/playwright-report/
             e2e/test-results/
