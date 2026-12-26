@@ -153,9 +153,8 @@ export const AddFeedComanagerDialog = ({ open, onOpenChange }: Props) => {
         <DialogBody>
           <Stack gap={8}>
             <Text>
-              This user will have access to manage the settings and the existing connections of this
-              feed. You will retain ownership of this feed after they accept the invite. They must
-              accept the invite by logging in.
+              This user can manage the selected connections. You will retain ownership of this feed
+              after they accept the invite. They must accept the invite by logging in.
             </Text>
             <Stack gap={6}>
               <Field

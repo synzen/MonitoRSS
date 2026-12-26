@@ -197,6 +197,38 @@ describe(
       };
       assert.ok(body.result.id);
       assert.strictEqual(body.result.name, "Shared Manager Connection");
+      const updatedFeed = await user.fetch(`/api/v1/user-feeds/${feed.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title: "Still unrestricted" }),
+      });
+      assert.strictEqual(updatedFeed.status, 200);
+    });
+
+    it("rejects connection creation by a connection-limited manager", async () => {
+      const managerId = generateSnowflake();
+      const user = await ctx.asUser(managerId);
+      const feed = await ctx.container.userFeedRepository.create({
+        title: "Scoped Feed",
+        url: "https://example.com/scoped-create.xml",
+        user: { id: generateTestId(), discordUserId: generateSnowflake() },
+        shareManageOptions: {
+          invites: [
+            {
+              discordUserId: managerId,
+              status: UserFeedManagerStatus.Accepted,
+              connections: [{ connectionId: generateTestId() }],
+            },
+          ],
+        },
+      });
+      const response = await user.fetch(
+        `/api/v1/user-feeds/${feed.id}/connections/discord-channels`,
+        {
+          method: "POST",
+          body: JSON.stringify({ name: "New", channelId: generateSnowflake() }),
+        },
+      );
+      assert.strictEqual(response.status, 403);
     });
 
     describe("input validation", { concurrency: true }, () => {

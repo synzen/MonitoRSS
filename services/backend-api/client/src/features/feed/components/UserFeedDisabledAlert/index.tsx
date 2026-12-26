@@ -61,7 +61,7 @@ export const UserFeedDisabledAlert = () => {
           <Alert.Title>{t("pages.userFeed.manuallyDisabledTitle")}</Alert.Title>
           <Alert.Description display="block">
             {t("pages.userFeed.manuallyDisabledDescription")}
-            <Box marginTop="1rem">
+            {!feed.sharedAccessDetails?.connectionRestricted && <Box marginTop="1rem">
               <PrimaryActionButton
                 loading={updatingStatus === "pending"}
                 onClick={() =>
@@ -72,7 +72,7 @@ export const UserFeedDisabledAlert = () => {
               >
                 <span>{t("pages.userFeed.manuallyDisabledEnableButtonText")}</span>
               </PrimaryActionButton>
-            </Box>
+            </Box>}
           </Alert.Description>
         </Alert.Content>
       </Alert.Root>

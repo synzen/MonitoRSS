@@ -6,6 +6,7 @@ import {
 } from "../../helpers/test-context";
 import { registerDefaultClassifyRoute } from "../../helpers/mock-apis";
 import { generateSnowflake, generateTestId } from "../../helpers/test-id";
+import { UserFeedManagerStatus } from "../../../src/repositories/shared/enums";
 import {
   createTestHttpServer,
   type TestHttpServer,
@@ -354,6 +355,22 @@ describe("POST /api/v1/user-feeds", () => {
     assert.strictEqual(response.status, 400);
     const body = (await response.json()) as { code: string };
     assert.strictEqual(body.code, "ADD_FEED_WITH_SOURCE_FEED_NOT_FOUND");
+  });
+
+  it("rejects copying settings from a connection-limited feed", async () => {
+    const managerId = generateSnowflake();
+    const user = await ctx.asUser(managerId);
+    const source = await ctx.container.userFeedRepository.create({
+      title: "Limited source",
+      url: "https://example.com/source-limited.xml",
+      user: { id: generateTestId(), discordUserId: generateSnowflake() },
+      shareManageOptions: { invites: [{ discordUserId: managerId, status: UserFeedManagerStatus.Accepted, connections: [{ connectionId: generateTestId() }] }] },
+    });
+    const response = await user.fetch("/api/v1/user-feeds", {
+      method: "POST",
+      body: JSON.stringify({ url: "https://example.com/new-feed.xml", sourceFeedId: source.id }),
+    });
+    assert.strictEqual(response.status, 403);
   });
 
   it("copies settings from sourceFeed when sourceFeedId is provided", async () => {

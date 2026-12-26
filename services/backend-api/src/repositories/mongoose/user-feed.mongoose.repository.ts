@@ -92,6 +92,7 @@ interface ShareManageUserDoc {
   discordUserId: string;
   status: string;
   connections?: ShareInviteConnectionDoc[];
+  connectionRestricted?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -157,6 +158,7 @@ const UserFeedUserShareManageUserSchema = new Schema(
       default: UserFeedManagerStatus.Pending,
     },
     connections: { type: [UserFeedShareInviteConnectionSchema] },
+    connectionRestricted: { type: Boolean },
   },
   { _id: false, timestamps: true },
 );
@@ -353,6 +355,7 @@ export class UserFeedMongooseRepository
               type: invite.type as UserFeedManagerInviteType,
               discordUserId: invite.discordUserId,
               status: invite.status as UserFeedManagerStatus,
+              connectionRestricted: invite.connectionRestricted,
               connections: invite.connections?.map((c) => ({
                 connectionId: c.connectionId.toString(),
               })),
@@ -368,8 +371,7 @@ export class UserFeedMongooseRepository
       userRefreshRateSeconds: doc.userRefreshRateSeconds ?? undefined,
       slotOffsetMs: doc.slotOffsetMs ?? undefined,
       scheduleMode: (doc.scheduleMode ?? undefined) as
-        | UserFeedScheduleMode
-        | undefined,
+        UserFeedScheduleMode | undefined,
       schedule: doc.schedule
         ? {
             times: doc.schedule.times as string[],
@@ -451,6 +453,7 @@ export class UserFeedMongooseRepository
                 type: invite.type as UserFeedManagerInviteType,
                 discordUserId: invite.discordUserId,
                 status: invite.status as UserFeedManagerStatus,
+                connectionRestricted: invite.connectionRestricted,
                 connections: invite.connections?.map((c) => ({
                   connectionId: c.connectionId.toString(),
                 })),
@@ -474,7 +477,15 @@ export class UserFeedMongooseRepository
       updateOne: {
         filter: {
           _id: this.stringToObjectId(op.feedId),
-          "shareManageOptions.invites.discordUserId": op.discordUserId,
+          "shareManageOptions.invites": {
+            $elemMatch: {
+              discordUserId: op.discordUserId,
+              $or: [
+                { connectionRestricted: true },
+                { "connections.0": { $exists: true } },
+              ],
+            },
+          },
         },
         update: {
           $push: {
@@ -504,16 +515,68 @@ export class UserFeedMongooseRepository
       this.stringToObjectId(id),
     );
 
-    await this.model.updateOne(
-      { _id: this.stringToObjectId(feedId) },
+    await this.model.updateOne({ _id: this.stringToObjectId(feedId) }, [
       {
-        $pull: {
-          "shareManageOptions.invites.$[].connections": {
-            connectionId: { $in: connectionObjectIds },
+        $set: {
+          "shareManageOptions.invites": {
+            $map: {
+              input: { $ifNull: ["$shareManageOptions.invites", []] },
+              as: "invite",
+              in: {
+                $cond: [
+                  {
+                    $gt: [
+                      {
+                        $size: {
+                          $setIntersection: [
+                            {
+                              $map: {
+                                input: {
+                                  $ifNull: ["$$invite.connections", []],
+                                },
+                                as: "connection",
+                                in: "$$connection.connectionId",
+                              },
+                            },
+                            connectionObjectIds,
+                          ],
+                        },
+                      },
+                      0,
+                    ],
+                  },
+                  {
+                    $mergeObjects: [
+                      "$$invite",
+                      {
+                        connectionRestricted: true,
+                        connections: {
+                          $filter: {
+                            input: "$$invite.connections",
+                            as: "connection",
+                            cond: {
+                              $not: [
+                                {
+                                  $in: [
+                                    "$$connection.connectionId",
+                                    connectionObjectIds,
+                                  ],
+                                },
+                              ],
+                            },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                  "$$invite",
+                ],
+              },
+            },
           },
         },
       },
-    );
+    ], { updatePipeline: true });
   }
 
   private buildCreateDoc(input: CreateUserFeedInput) {
@@ -726,6 +789,27 @@ export class UserFeedMongooseRepository
     }
 
     return { $or };
+  }
+
+  private getFeedManagementFilter(discordUserId: string) {
+    return {
+      $or: [
+        { "user.discordUserId": discordUserId },
+        {
+          "shareManageOptions.invites": {
+            $elemMatch: {
+              discordUserId,
+              status: UserFeedManagerStatus.Accepted,
+              connectionRestricted: { $ne: true },
+              $or: [
+                { connections: { $exists: false } },
+                { connections: { $size: 0 } },
+              ],
+            },
+          },
+        },
+      ],
+    };
   }
 
   private escapeRegExp(string: string): string {
@@ -1166,7 +1250,9 @@ export class UserFeedMongooseRepository
     workspaceId: string,
     limit: number,
     excludeDisabledCodes: UserFeedDisabledCode[],
-  ): Promise<Array<{ id: string; title: string; url: string; createdAt: Date }>> {
+  ): Promise<
+    Array<{ id: string; title: string; url: string; createdAt: Date }>
+  > {
     const docs = await this.model
       .find({
         workspaceId: this.stringToObjectId(workspaceId),
@@ -1287,9 +1373,7 @@ export class UserFeedMongooseRepository
     return docs.map((doc) => ({ url: doc.url }));
   }
 
-  async findFeedUrlsForCopyTarget(
-    target: CopySettingsTarget,
-  ): Promise<
+  async findFeedUrlsForCopyTarget(target: CopySettingsTarget): Promise<
     Array<{
       id: string;
       url: string;
@@ -2350,7 +2434,7 @@ export class UserFeedMongooseRepository
       throw new TypeError("An owner is required to clone connections to feeds");
     }
 
-    const ownershipFilter = this.getOwnershipFilter(ownerDiscordUserId);
+    const ownershipFilter = this.getFeedManagementFilter(ownerDiscordUserId);
     const selectionFilter =
       target.type === "selected"
         ? {
@@ -2440,7 +2524,9 @@ export class UserFeedMongooseRepository
   }
 
   private buildCopySettingsFilter(target: CopySettingsTarget) {
-    const ownershipFilter = this.getOwnershipFilter(target.ownerDiscordUserId);
+    const ownershipFilter = this.getFeedManagementFilter(
+      target.ownerDiscordUserId,
+    );
 
     if (target.type === "selected" && target.feedIds) {
       return {
@@ -2704,9 +2790,15 @@ export class UserFeedMongooseRepository
 
     if (updates.connections !== undefined) {
       if (updates.connections === null) {
+        unsetUpdates[
+          `shareManageOptions.invites.${inviteIndex}.connectionRestricted`
+        ] = "";
         unsetUpdates[`shareManageOptions.invites.${inviteIndex}.connections`] =
           "";
       } else {
+        setUpdates[
+          `shareManageOptions.invites.${inviteIndex}.connectionRestricted`
+        ] = true;
         setUpdates[`shareManageOptions.invites.${inviteIndex}.connections`] =
           updates.connections.map((c) => ({
             connectionId: this.stringToObjectId(c.connectionId),
@@ -2917,7 +3009,10 @@ export class UserFeedMongooseRepository
         ),
       ),
       ...rateOpsForGroup(
-        { "user.discordUserId": { $nin: allSupporterUserIds }, workspaceId: null },
+        {
+          "user.discordUserId": { $nin: allSupporterUserIds },
+          workspaceId: null,
+        },
         defaultRefreshRateSeconds,
         defaultPremiumFloorSeconds,
       ),
@@ -3078,7 +3173,12 @@ export class UserFeedMongooseRepository
             },
             {
               isMeteredPlatformFeed: true,
-              userRefreshRateSeconds: { $lt: Math.max(premiumFloorSeconds, supporterPremiumFloorSeconds) },
+              userRefreshRateSeconds: {
+                $lt: Math.max(
+                  premiumFloorSeconds,
+                  supporterPremiumFloorSeconds,
+                ),
+              },
             },
           ],
         })
@@ -3093,13 +3193,17 @@ export class UserFeedMongooseRepository
           userRefreshRateSeconds:
             feed.isMeteredPlatformFeed &&
             typeof feed.userRefreshRateSeconds === "number"
-              ? Math.max(feed.userRefreshRateSeconds, premiumFloorSeconds, supporterPremiumFloorSeconds)
+              ? Math.max(
+                  feed.userRefreshRateSeconds,
+                  premiumFloorSeconds,
+                  supporterPremiumFloorSeconds,
+                )
               : (feed.userRefreshRateSeconds as number | undefined),
-          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as boolean | undefined,
-          newRefreshRateSeconds:
-            feed.isMeteredPlatformFeed
-              ? premiumRateSeconds
-              : refreshRateSeconds,
+          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
+            boolean | undefined,
+          newRefreshRateSeconds: feed.isMeteredPlatformFeed
+            ? premiumRateSeconds
+            : refreshRateSeconds,
         };
       }
     }
@@ -3155,11 +3259,11 @@ export class UserFeedMongooseRepository
         id: (feed._id as Types.ObjectId).toString(),
         url: feed.url as string,
         userRefreshRateSeconds,
-        isMeteredPlatformFeed: feed.isMeteredPlatformFeed as boolean | undefined,
-        newRefreshRateSeconds:
-          feed.isMeteredPlatformFeed
-            ? defaultPlatformRateSeconds
-            : defaultRefreshRateSeconds,
+        isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
+          boolean | undefined,
+        newRefreshRateSeconds: feed.isMeteredPlatformFeed
+          ? defaultPlatformRateSeconds
+          : defaultRefreshRateSeconds,
       };
     }
   }
@@ -3186,13 +3290,12 @@ export class UserFeedMongooseRepository
           id: (feed._id as Types.ObjectId).toString(),
           url: feed.url as string,
           userRefreshRateSeconds: feed.userRefreshRateSeconds as
-            | number
-            | undefined,
-          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as boolean | undefined,
-          newRefreshRateSeconds:
-            feed.isMeteredPlatformFeed
-              ? Math.max(refreshRateSeconds, input.premiumFloorSeconds)
-              : refreshRateSeconds,
+            number | undefined,
+          isMeteredPlatformFeed: feed.isMeteredPlatformFeed as
+            boolean | undefined,
+          newRefreshRateSeconds: feed.isMeteredPlatformFeed
+            ? Math.max(refreshRateSeconds, input.premiumFloorSeconds)
+            : refreshRateSeconds,
         };
       }
     }

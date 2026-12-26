@@ -316,6 +316,7 @@ describe(
         const user = await ctx.asUser(managerDiscordUserId);
 
         const allowedConnectionId = generateTestId();
+        const restrictedConnectionId = generateTestId();
 
         const feed = await ctx.container.userFeedRepository.create({
           title: "Test Feed",
@@ -341,6 +342,15 @@ describe(
                   formatter: {},
                 },
               } as never,
+              {
+                id: restrictedConnectionId,
+                name: "restricted-conn",
+                details: {
+                  channel: { id: "ch-2", guildId: "guild-1" },
+                  embeds: [],
+                  formatter: {},
+                },
+              } as never,
             ],
           },
         });
@@ -353,6 +363,22 @@ describe(
         );
 
         assert.strictEqual(response.status, 204);
+        const stored = await ctx.container.userFeedRepository.findById(feed.id);
+        const invite = stored?.shareManageOptions?.invites.find(
+          (i) => i.discordUserId === managerDiscordUserId,
+        );
+        assert.strictEqual(invite?.connectionRestricted, true);
+        assert.deepStrictEqual(invite?.connections, []);
+        const getResponse = await user.fetch(`/api/v1/user-feeds/${feed.id}`);
+        assert.strictEqual(getResponse.status, 200);
+        const result = (await getResponse.json()) as {
+          result: { connections: unknown[] };
+        };
+        assert.deepStrictEqual(result.result.connections, []);
+        const restrictedResponse = await user.fetch(testUrl(feed.id, restrictedConnectionId), {
+          method: "DELETE",
+        });
+        assert.strictEqual(restrictedResponse.status, 404);
       });
 
       it("removes deleted connection from shared manager invite permissions", async () => {

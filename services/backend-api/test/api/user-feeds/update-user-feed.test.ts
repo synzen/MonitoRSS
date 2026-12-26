@@ -192,6 +192,66 @@ describe("PATCH /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
     assert.strictEqual(body.result.title, "Updated by Shared Manager");
   });
 
+  it("prevents co-managers from replacing sharing invitations", async () => {
+    const managerId = generateSnowflake();
+    const user = await ctx.asUser(managerId);
+    const feed = await ctx.container.userFeedRepository.create({
+      title: "Shared Feed",
+      url: "https://example.com/shared-permissions.xml",
+      user: { id: generateTestId(), discordUserId: generateSnowflake() },
+      shareManageOptions: {
+        invites: [
+          { discordUserId: managerId, status: UserFeedManagerStatus.Accepted },
+        ],
+      },
+    });
+
+    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        shareManageOptions: {
+          invites: [{ discordUserId: generateSnowflake() }],
+        },
+      }),
+    });
+
+    assert.strictEqual(response.status, 403);
+    const stored = await ctx.container.userFeedRepository.findById(feed.id);
+    assert.deepStrictEqual(
+      stored?.shareManageOptions?.invites.map((invite) => invite.discordUserId),
+      [managerId],
+    );
+  });
+
+  it("prevents connection-limited co-managers from changing feed settings", async () => {
+    const managerId = generateSnowflake();
+    const user = await ctx.asUser(managerId);
+    const feed = await ctx.container.userFeedRepository.create({
+      title: "Shared Feed",
+      url: "https://example.com/scoped-permissions.xml",
+      user: { id: generateTestId(), discordUserId: generateSnowflake() },
+      shareManageOptions: {
+        invites: [
+          {
+            discordUserId: managerId,
+            status: UserFeedManagerStatus.Accepted,
+            connections: [{ connectionId: generateTestId() }],
+          },
+        ],
+      },
+    });
+
+    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title: "Changed" }),
+    });
+    assert.strictEqual(response.status, 403);
+    assert.strictEqual(
+      (await ctx.container.userFeedRepository.findById(feed.id))?.title,
+      "Shared Feed",
+    );
+  });
+
   it("pending invite cannot update feed", async () => {
     const ownerDiscordUserId = generateSnowflake();
     const pendingDiscordUserId = generateSnowflake();
@@ -502,7 +562,8 @@ describe("PATCH /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
       assert.strictEqual(resolvedFeed?.connections.discordChannels.length, 1);
 
       const publishMessage = ctx.container.publishMessage;
-      const messageBrokerEventsService = ctx.container.messageBrokerEventsService;
+      const messageBrokerEventsService =
+        ctx.container.messageBrokerEventsService;
       const calls: Array<{ queue: string; message: unknown }> = [];
       ctx.container.publishMessage = async (queue, message) => {
         calls.push({ queue, message });
@@ -510,13 +571,10 @@ describe("PATCH /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
       ctx.container.messageBrokerEventsService = {
         ...messageBrokerEventsService,
         resetAndRefreshFeed: async (_feed, _user, _workspace) => {
-          await ctx.container.publishMessage(
-            "feed.deliver-articles",
-            {
-              resetBaseline: true,
-              data: { feed: { url: newUrl } },
-            },
-          );
+          await ctx.container.publishMessage("feed.deliver-articles", {
+            resetBaseline: true,
+            data: { feed: { url: newUrl } },
+          });
         },
       } as typeof messageBrokerEventsService;
 
@@ -530,7 +588,10 @@ describe("PATCH /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
         const reset = calls.find(
           (call) => call.queue === "feed.deliver-articles",
         );
-        assert.ok(reset, `expected a reset event, got ${JSON.stringify(calls)}`);
+        assert.ok(
+          reset,
+          `expected a reset event, got ${JSON.stringify(calls)}`,
+        );
         assert.strictEqual(
           (reset.message as { resetBaseline?: boolean }).resetBaseline,
           true,
@@ -909,10 +970,7 @@ describe("PATCH /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
       },
     );
 
-    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ title: "Updated by Limited Manager" }),
-    });
+    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`);
 
     assert.strictEqual(response.status, 200);
     const body = (await response.json()) as {

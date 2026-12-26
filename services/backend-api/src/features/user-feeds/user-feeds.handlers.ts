@@ -48,6 +48,7 @@ import { UserFeedTargetFeedSelectionType } from "../../services/feed-connections
 import {
   getRequesterWorkspaceIds,
   hasFullFeedAccess,
+  canManageFeedSettings,
   resolveFeedForRequester,
 } from "../../shared/utils/feed-access";
 import { isAdminUser } from "../../shared/utils/admin";
@@ -91,6 +92,17 @@ export async function createUserFeedHandler(
     );
   }
 
+  if (sourceFeedId) {
+    try {
+      const { feed, isAdmin } = await resolveFeedForRequester(request, sourceFeedId);
+      if (!canManageFeedSettings(feed, discordUserId, isAdmin)) {
+        throw new ForbiddenError(ApiErrorCode.MISSING_SHARED_MANAGER_PERMISSIONS);
+      }
+    } catch (error) {
+      if (!(error instanceof NotFoundError)) throw error;
+    }
+  }
+
   let resolvedUrl = url;
   let resolvedTitle = title;
 
@@ -132,9 +144,7 @@ interface SupportersServiceForFormat {
   defaultRefreshRateSeconds: number;
   defaultSupporterRefreshRateSeconds: number;
   areSupportersEnabled(): Promise<boolean | undefined>;
-  resolveFeedBenefits(
-    scope: FeedBenefitsScope,
-  ): Promise<{
+  resolveFeedBenefits(scope: FeedBenefitsScope): Promise<{
     refreshRateSeconds: number;
     premiumFeedRefreshRateFloorSeconds?: number;
   }>;
@@ -188,16 +198,23 @@ export async function formatUserFeedResponse(
       : undefined,
   });
 
-  const userInviteId = feed.shareManageOptions?.invites?.find(
+  const userInvite = feed.shareManageOptions?.invites?.find(
     (u) =>
       u.discordUserId === discordUserId &&
       u.status === UserFeedManagerStatus.Accepted,
-  )?.id;
+  );
 
   return {
     id: feed.id,
     isWorkspaceFeed: !!feed.workspaceId,
-    sharedAccessDetails: userInviteId ? { inviteId: userInviteId } : undefined,
+    sharedAccessDetails: userInvite
+      ? {
+          inviteId: userInvite.id,
+          connectionRestricted:
+            !!userInvite.connectionRestricted ||
+            !!userInvite.connections?.length,
+        }
+      : undefined,
     title: feed.title,
     url: feed.url,
     inputUrl: feed.inputUrl,
@@ -374,6 +391,21 @@ export async function updateUserFeedsHandler(
     }
   }
 
+  if (!isAdmin) {
+    const feeds = await Promise.all(
+      authorizedFeedIds.map((id) => userFeedRepository.findById(id)),
+    );
+    authorizedFeedIds = authorizedFeedIds.filter((_, index) => {
+      const feed = feeds[index];
+      return (
+        !!feed &&
+        (op === UpdateUserFeedsOp.BulkDelete
+          ? hasFullFeedAccess(feed, discordUserId, isAdmin)
+          : canManageFeedSettings(feed, discordUserId, isAdmin))
+      );
+    });
+  }
+
   if (op === UpdateUserFeedsOp.BulkDelete) {
     const results = await userFeedsService.bulkDelete(authorizedFeedIds);
     return reply.status(200).send({ results });
@@ -408,9 +440,12 @@ export async function getUserFeedHandler(
       inv.status === UserFeedManagerStatus.Accepted,
   );
 
-  if (acceptedInvite?.connections?.length) {
+  if (
+    acceptedInvite &&
+    (acceptedInvite.connectionRestricted || acceptedInvite.connections?.length)
+  ) {
     const allowedConnectionIds = new Set(
-      acceptedInvite.connections.map((c) => c.connectionId),
+      (acceptedInvite.connections ?? []).map((c) => c.connectionId),
     );
 
     feed.connections.discordChannels = feed.connections.discordChannels.filter(
@@ -445,10 +480,21 @@ export async function updateUserFeedHandler(
   const { discordUserId } = request;
   const { feedId } = request.params;
 
-  const { feed, user } = await resolveFeedForRequester(request, feedId);
+  const { feed, user, isAdmin } = await resolveFeedForRequester(
+    request,
+    feedId,
+  );
 
   if (request.body.shareManageOptions && feed.workspaceId) {
     throw new ForbiddenError(ApiErrorCode.WORKSPACE_FEED_SHARING_DISABLED);
+  }
+
+  if (
+    !canManageFeedSettings(feed, discordUserId, isAdmin) ||
+    (request.body.shareManageOptions &&
+      !hasFullFeedAccess(feed, discordUserId, isAdmin))
+  ) {
+    throw new ForbiddenError(ApiErrorCode.MISSING_SHARED_MANAGER_PERMISSIONS);
   }
 
   if (request.body.externalProperties) {
@@ -520,9 +566,12 @@ export async function updateUserFeedHandler(
       inv.status === UserFeedManagerStatus.Accepted,
   );
 
-  if (acceptedInvite?.connections?.length) {
+  if (
+    acceptedInvite &&
+    (acceptedInvite.connectionRestricted || acceptedInvite.connections?.length)
+  ) {
     const allowedConnectionIds = new Set(
-      acceptedInvite.connections.map((c) => c.connectionId),
+      (acceptedInvite.connections ?? []).map((c) => c.connectionId),
     );
 
     updated!.connections.discordChannels =
@@ -574,7 +623,14 @@ export async function cloneUserFeedHandler(
   const { discordUserId, accessToken } = request;
   const { feedId } = request.params;
 
-  const { user } = await resolveFeedForRequester(request, feedId);
+  const { feed, user, isAdmin } = await resolveFeedForRequester(
+    request,
+    feedId,
+  );
+
+  if (!canManageFeedSettings(feed, discordUserId, isAdmin)) {
+    throw new ForbiddenError(ApiErrorCode.MISSING_SHARED_MANAGER_PERMISSIONS);
+  }
 
   const { id } = await userFeedsService.clone(
     feedId,
@@ -808,9 +864,12 @@ export async function deliveryPreviewHandler(
       inv.status === UserFeedManagerStatus.Accepted,
   );
 
-  if (acceptedInvite?.connections?.length) {
+  if (
+    acceptedInvite &&
+    (acceptedInvite.connectionRestricted || acceptedInvite.connections?.length)
+  ) {
     const allowedConnectionIds = new Set(
-      acceptedInvite.connections.map((c) => c.connectionId),
+      (acceptedInvite.connections ?? []).map((c) => c.connectionId),
     );
 
     feed.connections.discordChannels = feed.connections.discordChannels.filter(
@@ -1092,7 +1151,11 @@ export async function copySettingsHandler(
   const { discordUserId } = request;
   const { feedId } = request.params;
 
-  const { feed } = await resolveFeedForRequester(request, feedId);
+  const { feed, isAdmin } = await resolveFeedForRequester(request, feedId);
+
+  if (!canManageFeedSettings(feed, discordUserId, isAdmin)) {
+    throw new ForbiddenError(ApiErrorCode.MISSING_SHARED_MANAGER_PERMISSIONS);
+  }
 
   const { targetFeedSelectionType, targetFeedIds } = request.body;
 

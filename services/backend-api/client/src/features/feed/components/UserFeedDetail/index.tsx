@@ -170,6 +170,7 @@ export const UserFeedDetail: React.FC = () => {
   } = useDeleteUserFeed();
   const { mutateAsync: updateInvite } = useUpdateUserFeedManagementInviteStatus();
   const isSharedWithMe = !!feed?.sharedAccessDetails?.inviteId;
+  const isConnectionRestricted = !!feed?.sharedAccessDetails?.connectionRestricted;
   const isNewFeed = state?.isNewFeed as boolean | undefined;
 
   const { createSuccessAlert, createErrorAlert } = usePageAlertContext();
@@ -255,7 +256,7 @@ export const UserFeedDetail: React.FC = () => {
     }
   };
 
-  const addConnectionButtons = isSharedWithMe ? null : (
+  const addConnectionButtons = isConnectionRestricted ? null : (
     <Flex gap={4} flexWrap="wrap">
       <Button variant="outline" onClick={onAddConnection}>
         <FaPlus fontSize="sm" />
@@ -264,7 +265,7 @@ export const UserFeedDetail: React.FC = () => {
     </Flex>
   );
 
-  const showEmptyConnectionsAlert = !!feed && !feed.connections.length && !isSharedWithMe;
+  const showEmptyConnectionsAlert = !!feed && !feed.connections.length && !isConnectionRestricted;
 
   const disabledConnections = feed?.connections.filter(
     (c) => c.disabledCode === FeedConnectionDisabledCode.Manual,
@@ -443,15 +444,15 @@ export const UserFeedDetail: React.FC = () => {
                           </Button>
                         </MenuTrigger>
                         <MenuContent>
-                          <MenuItem aria-label="Edit" onClick={editOnOpen} value="configure">
+                          {!isConnectionRestricted && <MenuItem aria-label="Edit" onClick={editOnOpen} value="configure">
                             <FaGear />
                             {t("common.buttons.configure")}
-                          </MenuItem>
-                          <MenuItem onClick={copySettingsOnOpen} value="copy-settings">
+                          </MenuItem>}
+                          {!isConnectionRestricted && <MenuItem onClick={copySettingsOnOpen} value="copy-settings">
                             <FaCopy />
                             Copy settings to...
-                          </MenuItem>
-                          {feed && (
+                          </MenuItem>}
+                          {feed && !isConnectionRestricted && (
                             <MenuItem value="clone" onClick={cloneOnOpen}>
                               <IoDuplicate />
                               <span>Clone</span>
@@ -467,7 +468,7 @@ export const UserFeedDetail: React.FC = () => {
                               <span>Remove my shared access</span>
                             </MenuItem>
                           )}
-                          {feed && feed.disabledCode !== UserFeedDisabledCode.Manual && (
+                          {feed && !isConnectionRestricted && feed.disabledCode !== UserFeedDisabledCode.Manual && (
                             <MenuItem
                               disabled={updatingStatus === "pending"}
                               value="disable-feed"
@@ -478,7 +479,7 @@ export const UserFeedDetail: React.FC = () => {
                             </MenuItem>
                           )}
                           <MenuSeparator />
-                          {feedId && (
+                          {feedId && !isSharedWithMe && (
                             <MenuItem
                               disabled={deleteingStatus === "pending"}
                               value="delete-feed"
@@ -582,7 +583,7 @@ export const UserFeedDetail: React.FC = () => {
                               formatRefreshRateSeconds(getEffectiveRefreshRateSeconds(feed)))
                             : null}
                         </Text>
-                        {feed && (
+                        {feed && !isConnectionRestricted && (
                           <IconButton
                             aria-label={
                               scheduleSummary
@@ -665,6 +666,7 @@ export const UserFeedDetail: React.FC = () => {
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   value="comparisons"
+                  disabled={isConnectionRestricted}
                   fontWeight="semibold"
                   _selected={{ fontWeight: "bold" }}
                   onClick={() =>
@@ -677,6 +679,7 @@ export const UserFeedDetail: React.FC = () => {
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   value="external-properties"
+                  disabled={isConnectionRestricted}
                   fontWeight="semibold"
                   _selected={{ fontWeight: "bold" }}
                   onClick={() =>
@@ -689,6 +692,7 @@ export const UserFeedDetail: React.FC = () => {
                 </Tabs.Trigger>
                 <Tabs.Trigger
                   value="settings"
+                  disabled={isConnectionRestricted}
                   fontWeight="semibold"
                   _selected={{ fontWeight: "bold" }}
                   onClick={() =>
@@ -814,7 +818,7 @@ export const UserFeedDetail: React.FC = () => {
               </BoxConstrained.Container>
             </BoxConstrained.Wrapper>
           </Tabs.Content>
-          <Tabs.Content value="comparisons" padding={0} py={4} width="100%" tabIndex={-1}>
+          {!isConnectionRestricted && <Tabs.Content value="comparisons" padding={0} py={4} width="100%" tabIndex={-1}>
             <BoxConstrained.Wrapper>
               <BoxConstrained.Container>
                 <TabContentContainer>
@@ -832,8 +836,8 @@ export const UserFeedDetail: React.FC = () => {
                 </TabContentContainer>
               </BoxConstrained.Container>
             </BoxConstrained.Wrapper>
-          </Tabs.Content>
-          <Tabs.Content value="external-properties" padding={0} py={4} width="100%">
+          </Tabs.Content>}
+          {!isConnectionRestricted && <Tabs.Content value="external-properties" padding={0} py={4} width="100%">
             <BoxConstrained.Wrapper>
               <BoxConstrained.Container>
                 <TabContentContainer>
@@ -841,8 +845,8 @@ export const UserFeedDetail: React.FC = () => {
                 </TabContentContainer>
               </BoxConstrained.Container>
             </BoxConstrained.Wrapper>
-          </Tabs.Content>
-          <Tabs.Content value="settings" padding={0} py={4} width="100%">
+          </Tabs.Content>}
+          {!isConnectionRestricted && <Tabs.Content value="settings" padding={0} py={4} width="100%">
             <BoxConstrained.Wrapper>
               <BoxConstrained.Container>
                 <TabContentContainer>
@@ -850,7 +854,7 @@ export const UserFeedDetail: React.FC = () => {
                 </TabContentContainer>
               </BoxConstrained.Container>
             </BoxConstrained.Wrapper>
-          </Tabs.Content>
+          </Tabs.Content>}
           <Tabs.Content value="logs" padding={0} py={4} width="100%">
             <BoxConstrained.Wrapper>
               <BoxConstrained.Container>

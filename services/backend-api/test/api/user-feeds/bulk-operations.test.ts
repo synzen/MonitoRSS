@@ -336,7 +336,7 @@ describe("PATCH /api/v1/user-feeds", () => {
     );
   });
 
-  it("shared manager can bulk-delete feeds they have accepted invites to", async () => {
+  it("shared manager cannot bulk-delete feeds they have accepted invites to", async () => {
     const ownerDiscordUserId = generateSnowflake();
     const sharedManagerDiscordUserId = generateSnowflake();
     const user = await ctx.asUser(sharedManagerDiscordUserId);
@@ -367,8 +367,8 @@ describe("PATCH /api/v1/user-feeds", () => {
     const body = (await response.json()) as {
       results: Array<{ id: string; deleted: boolean }>;
     };
-    assert.strictEqual(body.results[0]!.id, sharedFeed.id);
-    assert.strictEqual(body.results[0]!.deleted, true);
+    assert.strictEqual(body.results.length, 0);
+    assert.ok(await ctx.container.userFeedRepository.findById(sharedFeed.id));
   });
 
   it("user with pending invite cannot bulk-delete feeds", async () => {
@@ -476,7 +476,7 @@ describe("PATCH /api/v1/user-feeds", () => {
       results: Array<{ id: string; deleted: boolean }>;
     };
 
-    assert.strictEqual(body.results.length, 2);
+    assert.strictEqual(body.results.length, 1);
 
     const ownedResult = body.results.find((r) => r.id === ownedFeed.id);
     const sharedResult = body.results.find((r) => r.id === sharedFeed.id);
@@ -486,10 +486,11 @@ describe("PATCH /api/v1/user-feeds", () => {
 
     assert.strictEqual(ownedResult?.deleted, true, "Owned feed should delete");
     assert.strictEqual(
-      sharedResult?.deleted,
-      true,
-      "Shared feed should delete",
+      sharedResult,
+      undefined,
+      "Shared feed should not be deleted",
     );
+    assert.ok(await ctx.container.userFeedRepository.findById(sharedFeed.id));
     assert.strictEqual(
       unauthorizedResult,
       undefined,
