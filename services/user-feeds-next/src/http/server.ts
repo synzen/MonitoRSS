@@ -8,6 +8,7 @@ import type { DiscordRestClient } from "../delivery/discord/discord-rest-client"
 import type { ArticleFieldStore } from "../articles/comparison";
 import type { ResponseHashStore } from "../stores/interfaces/response-hash-store";
 import type { ParsedArticlesCacheStore } from "../stores/interfaces/parsed-articles-cache";
+import { withAuth } from "./middleware/api-guard";
 import {
   handleFilterValidation,
   handleValidateDiscordPayload,
@@ -130,11 +131,8 @@ export async function createHttpServer(
       const webRequest = toWebRequest(request);
       const url = new URL(webRequest.url);
       const feedId = request.params.feedId;
-      const response = await handleDeliveryCount(
-        webRequest,
-        url,
-        feedId,
-        context.deliveryRecordStore
+      const response = await withAuth(webRequest, () =>
+        handleDeliveryCount(webRequest, url, feedId, context.deliveryRecordStore)
       );
       await fromWebResponse(response, reply);
     }
@@ -146,11 +144,8 @@ export async function createHttpServer(
       const webRequest = toWebRequest(request);
       const url = new URL(webRequest.url);
       const feedId = request.params.feedId;
-      const response = await handleDeliveryLogs(
-        webRequest,
-        url,
-        feedId,
-        context.deliveryRecordStore
+      const response = await withAuth(webRequest, () =>
+        handleDeliveryLogs(webRequest, url, feedId, context.deliveryRecordStore)
       );
       await fromWebResponse(response, reply);
     }

@@ -979,6 +979,21 @@ describe("HTTP API (e2e)", { concurrency: true }, () => {
   });
 
   describe("GET /v1/user-feeds/:feedId/delivery-count", () => {
+    for (const [description, headers] of [
+      ["without", {}],
+      ["with an invalid", { "api-key": "wrong-key" }],
+    ] as const) {
+      it(`returns 401 ${description} API key`, async () => {
+        const response = await fetch(
+          `${baseUrl}/v1/user-feeds/${randomUUID()}/delivery-count?timeWindowSec=3600`,
+          { headers },
+        );
+
+        assert.strictEqual(response.status, 401);
+        assert.deepStrictEqual(await response.json(), { message: "Unauthorized" });
+      });
+    }
+
     it("returns 400 without required timeWindowSec param", async () => {
       const feedId = randomUUID();
       const response = await fetch(
@@ -1050,6 +1065,21 @@ describe("HTTP API (e2e)", { concurrency: true }, () => {
   });
 
   describe("GET /v1/user-feeds/:feedId/delivery-logs", () => {
+    for (const [description, headers] of [
+      ["without", {}],
+      ["with an invalid", { "api-key": "wrong-key" }],
+    ] as const) {
+      it(`returns 401 ${description} API key`, async () => {
+        const response = await fetch(
+          `${baseUrl}/v1/user-feeds/${randomUUID()}/delivery-logs?skip=0&limit=25`,
+          { headers },
+        );
+
+        assert.strictEqual(response.status, 401);
+        assert.deepStrictEqual(await response.json(), { message: "Unauthorized" });
+      });
+    }
+
     it("returns delivery logs with parent and child records", async () => {
       const { deliveryRecordStore } = stores;
       const feedId = randomUUID();

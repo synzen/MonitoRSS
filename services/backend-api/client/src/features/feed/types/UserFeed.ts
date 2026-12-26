@@ -21,6 +21,7 @@ export const UserFeedSchema = object({
   isWorkspaceFeed: bool(),
   sharedAccessDetails: object({
     inviteId: string().required(),
+    connectionRestricted: bool().optional(),
   }).optional(),
   passingComparisons: array(string().required()).optional().default(undefined),
   blockingComparisons: array(string().required()).optional().default(undefined),
@@ -75,6 +76,7 @@ export const UserFeedSchema = object({
             connectionId: string().required(),
           }).required(),
         ).nullable(),
+        connectionRestricted: bool().optional(),
       }).required(),
     ).required(),
   })

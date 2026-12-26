@@ -49,6 +49,7 @@ export interface IUserFeedUserShareManageUser {
   discordUserId: string;
   status: UserFeedManagerStatus;
   connections?: IUserFeedShareInviteConnection[];
+  connectionRestricted?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

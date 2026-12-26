@@ -3,6 +3,7 @@ import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
 import type { IUser } from "../../repositories/interfaces/user.types";
 import { NotFoundError, ApiErrorCode } from "../../infra/error-handler";
 import { isAdminUser } from "./admin";
+import { UserFeedManagerStatus } from "../../repositories/shared/enums";
 
 /**
  * Workspace-feed access helpers.
@@ -42,6 +43,23 @@ export function hasFullFeedAccess(
 ): boolean {
   return (
     isAdmin || !!feed.workspaceId || feed.user.discordUserId === discordUserId
+  );
+}
+
+export function canManageFeedSettings(
+  feed: IUserFeed,
+  discordUserId: string,
+  isAdmin: boolean,
+): boolean {
+  if (hasFullFeedAccess(feed, discordUserId, isAdmin)) return true;
+
+  const invite = feed.shareManageOptions?.invites.find(
+    (i) =>
+      i.discordUserId === discordUserId &&
+      i.status === UserFeedManagerStatus.Accepted,
+  );
+  return (
+    !!invite && !invite.connectionRestricted && !invite.connections?.length
   );
 }
 
@@ -95,8 +113,7 @@ export async function resolveFeedForRequester(
  * Whether the requester may act on a specific connection of a feed they already
  * resolved. Full-access requesters (owner, admin, workspace member) may touch every
  * connection. A personal share-invite co-manager is scoped to the connections
- * named on their invite — unless the invite lists none, which grants access to
- * all of them.
+ * named on their invite. Legacy empty lists grant access to all connections.
  */
 export function canAccessConnection(
   feed: IUserFeed,
@@ -109,13 +126,15 @@ export function canAccessConnection(
   }
 
   const invite = feed.shareManageOptions?.invites.find(
-    (i) => i.discordUserId === discordUserId,
+    (i) =>
+      i.discordUserId === discordUserId &&
+      i.status === UserFeedManagerStatus.Accepted,
   );
   const allowedConnectionIds = invite?.connections?.map((c) => c.connectionId);
 
   return (
-    !allowedConnectionIds ||
-    allowedConnectionIds.length === 0 ||
-    allowedConnectionIds.includes(connectionId)
+    !!invite &&
+    ((!invite.connectionRestricted && !allowedConnectionIds?.length) ||
+      !!allowedConnectionIds?.includes(connectionId))
   );
 }

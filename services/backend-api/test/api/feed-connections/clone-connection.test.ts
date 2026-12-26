@@ -382,6 +382,36 @@ describe(
       "targetFeedSelectionType and targetFeedIds",
       { concurrency: true },
       () => {
+        for (const selection of ["selected", "all"] as const) {
+          it(`does not clone to a connection-restricted feed in '${selection}' mode`, async () => {
+            const discordUserId = generateSnowflake();
+            const user = await ctx.asUser(discordUserId);
+            const source = await createTestFeedWithConnection(ctx, { discordUserId });
+            const allowedConnectionId = generateTestId();
+            const target = await createTestFeedWithConnection(ctx, {
+              shareManageOptions: {
+                invites: [{
+                  discordUserId,
+                  status: UserFeedManagerStatus.Accepted,
+                  connections: [{ connectionId: allowedConnectionId }],
+                }],
+              },
+            });
+
+            const response = await user.fetch(testUrl(source.feedId, source.connectionId), {
+              method: "POST",
+              body: JSON.stringify(validBody({
+                targetFeedSelectionType: selection,
+                targetFeedIds: [target.feedId],
+              })),
+            });
+
+            assert.strictEqual(response.status, 200);
+            const feed = await ctx.container.userFeedRepository.findById(target.feedId);
+            assert.strictEqual(feed?.connections.discordChannels.length, 1);
+          });
+        }
+
         it("clones to selected target feeds when targetFeedSelectionType is 'selected'", async () => {
           const discordUserId = generateSnowflake();
           const user = await ctx.asUser(discordUserId);

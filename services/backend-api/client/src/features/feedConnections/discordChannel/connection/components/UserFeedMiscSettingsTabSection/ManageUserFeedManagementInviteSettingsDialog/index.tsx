@@ -34,16 +34,15 @@ export const ManageUserFeedManagementInviteSettingsDialog = ({
   const { mutateAsync, status, error } = useUpdateUserFeedManagementInvite({ feedId });
   const { t } = useTranslation();
   const { feed, status: feedStatus } = useUserFeed({ feedId });
-  const currentConnectionIds = feed?.shareManageOptions?.invites
-    ?.find((i) => i.id === inviteId)
-    ?.connections?.map((c) => c.connectionId);
+  const currentInvite = feed?.shareManageOptions?.invites?.find((i) => i.id === inviteId);
+  const currentConnectionIds = currentInvite?.connections?.map((c) => c.connectionId);
   const allConnectionIds = feed?.connections.map((c) => c.id) || [];
   const [checkedConnections, setCheckedConnections] = useState<string[]>([]);
   const { createSuccessAlert } = usePageAlertContext();
 
   const resetState = () => {
-    if (currentConnectionIds?.length) {
-      setCheckedConnections(currentConnectionIds);
+    if (currentInvite?.connectionRestricted || currentConnectionIds?.length) {
+      setCheckedConnections(currentConnectionIds ?? []);
     } else {
       setCheckedConnections(allConnectionIds);
     }
@@ -63,9 +62,9 @@ export const ManageUserFeedManagementInviteSettingsDialog = ({
     }
 
     try {
-      const everyConnectionIsChecked = allConnectionIds.every((id) =>
-        checkedConnections.includes(id),
-      );
+      const everyConnectionIsChecked = allConnectionIds.length > 0
+        ? allConnectionIds.every((id) => checkedConnections.includes(id))
+        : !currentInvite?.connectionRestricted && !currentConnectionIds?.length;
 
       await mutateAsync({
         id: inviteId,

@@ -190,6 +190,66 @@ describe("PATCH /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
     assert.strictEqual(body.result.title, "Updated by Shared Manager");
   });
 
+  it("prevents co-managers from replacing sharing invitations", async () => {
+    const managerId = generateSnowflake();
+    const user = await ctx.asUser(managerId);
+    const feed = await ctx.container.userFeedRepository.create({
+      title: "Shared Feed",
+      url: "https://example.com/shared-permissions.xml",
+      user: { id: generateTestId(), discordUserId: generateSnowflake() },
+      shareManageOptions: {
+        invites: [
+          { discordUserId: managerId, status: UserFeedManagerStatus.Accepted },
+        ],
+      },
+    });
+
+    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        shareManageOptions: {
+          invites: [{ discordUserId: generateSnowflake() }],
+        },
+      }),
+    });
+
+    assert.strictEqual(response.status, 403);
+    const stored = await ctx.container.userFeedRepository.findById(feed.id);
+    assert.deepStrictEqual(
+      stored?.shareManageOptions?.invites.map((invite) => invite.discordUserId),
+      [managerId],
+    );
+  });
+
+  it("prevents connection-limited co-managers from changing feed settings", async () => {
+    const managerId = generateSnowflake();
+    const user = await ctx.asUser(managerId);
+    const feed = await ctx.container.userFeedRepository.create({
+      title: "Shared Feed",
+      url: "https://example.com/scoped-permissions.xml",
+      user: { id: generateTestId(), discordUserId: generateSnowflake() },
+      shareManageOptions: {
+        invites: [
+          {
+            discordUserId: managerId,
+            status: UserFeedManagerStatus.Accepted,
+            connections: [{ connectionId: generateTestId() }],
+          },
+        ],
+      },
+    });
+
+    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ title: "Changed" }),
+    });
+    assert.strictEqual(response.status, 403);
+    assert.strictEqual(
+      (await ctx.container.userFeedRepository.findById(feed.id))?.title,
+      "Shared Feed",
+    );
+  });
+
   it("pending invite cannot update feed", async () => {
     const ownerDiscordUserId = generateSnowflake();
     const pendingDiscordUserId = generateSnowflake();
@@ -831,10 +891,7 @@ describe("PATCH /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
       },
     );
 
-    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ title: "Updated by Limited Manager" }),
-    });
+    const response = await user.fetch(`/api/v1/user-feeds/${feed.id}`);
 
     assert.strictEqual(response.status, 200);
     const body = (await response.json()) as {

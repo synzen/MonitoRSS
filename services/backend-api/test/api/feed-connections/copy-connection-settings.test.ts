@@ -564,6 +564,64 @@ describe(
       assert.strictEqual(target.details.content, "src-content");
     });
 
+    it("rejects a target outside a co-manager's selected connections", async () => {
+      const managerId = generateSnowflake();
+      const user = await ctx.asUser(managerId);
+      const sourceId = generateTestId();
+      const targetId = generateTestId();
+      const feed = await ctx.container.userFeedRepository.create({
+        title: "Scoped Feed",
+        url: "https://example.com/scoped-copy.xml",
+        user: { id: generateTestId(), discordUserId: generateSnowflake() },
+        shareManageOptions: {
+          invites: [
+            {
+              discordUserId: managerId,
+              status: UserFeedManagerStatus.Accepted,
+              connections: [{ connectionId: sourceId }],
+            },
+          ],
+        },
+        connections: {
+          discordChannels: [
+            {
+              id: sourceId,
+              name: "source",
+              details: {
+                channel: { id: "ch-1", guildId: "guild-1" },
+                embeds: [],
+                formatter: {},
+                content: "source",
+              },
+            } as never,
+            {
+              id: targetId,
+              name: "target",
+              details: {
+                channel: { id: "ch-2", guildId: "guild-1" },
+                embeds: [],
+                formatter: {},
+                content: "original",
+              },
+            } as never,
+          ],
+        },
+      });
+      const response = await user.fetch(testUrl(feed.id, sourceId), {
+        method: "POST",
+        body: JSON.stringify({
+          properties: ["content"],
+          targetDiscordChannelConnectionIds: [targetId],
+        }),
+      });
+      assert.strictEqual(response.status, 404);
+      const stored = await ctx.container.userFeedRepository.findById(feed.id);
+      assert.strictEqual(
+        getTargetConnection(stored!, targetId).details.content,
+        "original",
+      );
+    });
+
     it("returns 500 for non-existent target connection ID", async () => {
       const discordUserId = generateSnowflake();
       const user = await ctx.asUser(discordUserId);

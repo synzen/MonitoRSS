@@ -160,7 +160,6 @@ export const UserFeedMiscSettingsTabSection = ({ feedId }: Props) => {
       const updatedFeed = await mutateAsync({
         feedId,
         data: {
-          shareManageOptions: values.shareManageOptions || undefined,
           formatOptions: {
             dateFormat: values.dateFormat?.trim() || undefined,
             dateTimezone: values.dateTimezone?.trim() || undefined,

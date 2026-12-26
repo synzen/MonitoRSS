@@ -259,6 +259,28 @@ describe(
       assert.deepStrictEqual(updatedTarget.passingComparisons, ["title"]);
     });
 
+    it("does not copy settings into a feed where the manager is connection-limited", async () => {
+      const managerId = generateSnowflake();
+      const user = await ctx.asUser(managerId);
+      const source = await ctx.container.userFeedRepository.create({
+        title: "Source", url: "https://example.com/copy-source.xml",
+        user: { id: generateTestId(), discordUserId: managerId },
+        passingComparisons: ["title"],
+      });
+      const target = await ctx.container.userFeedRepository.create({
+        title: "Limited target", url: "https://example.com/copy-target.xml",
+        user: { id: generateTestId(), discordUserId: generateSnowflake() },
+        passingComparisons: ["link"],
+        shareManageOptions: { invites: [{ discordUserId: managerId, status: UserFeedManagerStatus.Accepted, connections: [{ connectionId: generateTestId() }] }] },
+      });
+      const response = await user.fetch(`/api/v1/user-feeds/${source.id}/copy-settings`, {
+        method: "POST",
+        body: JSON.stringify({ settings: [UserFeedCopyableSetting.PassingComparisons], targetFeedIds: [target.id] }),
+      });
+      assert.strictEqual(response.status, 204);
+      assert.deepStrictEqual((await ctx.container.userFeedRepository.findById(target.id))?.passingComparisons, ["link"]);
+    });
+
     it("returns 204 when accepted shared manager copies settings", async () => {
       const ownerDiscordUserId = generateSnowflake();
       const sharedManagerDiscordUserId = generateSnowflake();

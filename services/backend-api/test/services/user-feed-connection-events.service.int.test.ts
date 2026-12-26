@@ -70,12 +70,13 @@ describe(
     describe("handleCreatedEvents", { concurrency: true }, () => {
       it("adds connection to matching invite", async () => {
         const newConnectionId = objectId();
+        const existingConnectionId = objectId();
         const user1 = objectId();
         const user2 = objectId();
 
         const feed = await createFeed(ctx, {
           invites: [
-            { discordUserId: user1, connections: [] },
+            { discordUserId: user1, connections: [existingConnectionId] },
             { discordUserId: user2, connections: [] },
           ],
         });
@@ -94,9 +95,9 @@ describe(
         const invite1 = getInvite(updated, user1);
         const invite2 = getInvite(updated, user2);
 
-        assert.strictEqual(invite1?.connections?.length, 1);
+        assert.strictEqual(invite1?.connections?.length, 2);
         assert.strictEqual(
-          invite1?.connections?.[0]?.connectionId,
+          invite1?.connections?.[1]?.connectionId,
           newConnectionId,
         );
         assert.strictEqual(invite2?.connections?.length, 0);
@@ -105,13 +106,15 @@ describe(
       it("adds multiple connections to different invites in bulk", async () => {
         const conn1 = objectId();
         const conn2 = objectId();
+        const existing1 = objectId();
+        const existing2 = objectId();
         const user1 = objectId();
         const user2 = objectId();
 
         const feed = await createFeed(ctx, {
           invites: [
-            { discordUserId: user1, connections: [] },
-            { discordUserId: user2, connections: [] },
+            { discordUserId: user1, connections: [existing1] },
+            { discordUserId: user2, connections: [existing2] },
           ],
         });
 
@@ -134,10 +137,29 @@ describe(
         const invite1 = getInvite(updated, user1);
         const invite2 = getInvite(updated, user2);
 
-        assert.strictEqual(invite1?.connections?.length, 1);
-        assert.strictEqual(invite1?.connections?.[0]?.connectionId, conn1);
-        assert.strictEqual(invite2?.connections?.length, 1);
-        assert.strictEqual(invite2?.connections?.[0]?.connectionId, conn2);
+        assert.strictEqual(invite1?.connections?.length, 2);
+        assert.strictEqual(invite1?.connections?.[1]?.connectionId, conn1);
+        assert.strictEqual(invite2?.connections?.length, 2);
+        assert.strictEqual(invite2?.connections?.[1]?.connectionId, conn2);
+      });
+
+      it("preserves unrestricted access when a co-manager creates a connection", async () => {
+        const user = objectId();
+        const feed = await createFeed(ctx, {
+          invites: [{ discordUserId: user, connections: [] }],
+        });
+
+        await ctx.container.userFeedConnectionEventsService.handleCreatedEvents([
+          {
+            feedId: feed.id,
+            connectionId: objectId(),
+            creator: { discordUserId: user },
+          },
+        ]);
+
+        const invite = getInvite(await getFeed(ctx, feed.id), user);
+        assert.deepStrictEqual(invite?.connections, []);
+        assert.notStrictEqual(invite?.connectionRestricted, true);
       });
 
       it("does not add connection when discordUserId does not match any invite", async () => {
