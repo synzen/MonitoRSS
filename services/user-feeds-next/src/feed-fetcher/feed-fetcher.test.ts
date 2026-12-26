@@ -4,7 +4,7 @@ import { fetchExternalPage, fetchFeed, fetchFeedForDeliveryPreview } from "./fee
 import { FeedResponseRequestStatus } from "./types";
 import { FeedRequestServerStatusException, RequestBudgetExceededException } from "./exceptions";
 
-const serviceHost = "http://feed-requests:8000";
+const serviceHost = "http://feed-requests:8000/v1/feed-requests";
 
 describe("feed-fetcher request bodies", () => {
   const originalFetch = globalThis.fetch;
@@ -70,7 +70,7 @@ describe("feed-fetcher request bodies", () => {
       },
     });
 
-    assert.ok(capturedUrl?.endsWith("/guarded-delivery-preview"));
+    assert.ok(capturedUrl?.endsWith("/delivery-preview"));
 
     const body = JSON.parse(capturedBody as string);
 
@@ -129,7 +129,7 @@ describe("feed-fetcher request bodies", () => {
     });
   }
 
-  it("fails closed when an older feed-requests service lacks guarded endpoints", async () => {
+  it("rejects missing feed-requests endpoints", async () => {
     const paths: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       paths.push(new URL(input.toString()).pathname);
@@ -144,9 +144,9 @@ describe("feed-fetcher request bodies", () => {
     }
 
     assert.deepEqual(paths, [
-      "/guarded",
-      "/guarded-delivery-preview",
-      "/external-content",
+      "/v1/feed-requests",
+      "/v1/feed-requests/delivery-preview",
+      "/v1/feed-requests/external-content",
     ]);
   });
 });

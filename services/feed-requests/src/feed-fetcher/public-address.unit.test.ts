@@ -67,40 +67,42 @@ describe('external content address guard', () => {
     assert.throws(() => parseAddressRanges('not-a-range'));
   });
 
-  it('rejects a redirect to a private address before requesting it', async () => {
-    const agent = new MockAgent();
-    agent.disableNetConnect();
-    agent
-      .get('https://example.com')
-      .intercept({ path: '/' })
-      .reply(302, '', {
-        headers: { location: 'http://127.0.0.1/secret' },
-      });
-    const dispatch = mock.method(
-      publicAddressDispatcher,
-      'dispatch',
-      agent.dispatch.bind(agent),
-    );
-    const service = createFeedFetcherService({
-      defaultUserAgent: 'test',
-      requestTimeoutMs: 1000,
-      objectFileStorage: {} as never,
-      cacheStorage: {} as never,
-      partitionedRequestsStore: {} as never,
-    });
-
-    try {
-      await assert.rejects(
-        service.fetchFeedResponse('https://example.com/', {
-          outboundPurpose: 'external',
-        }),
+  for (const outboundPurpose of ['feed', 'external'] as const) {
+    it(`rejects a ${outboundPurpose} redirect to a private address before requesting it`, async () => {
+      const agent = new MockAgent();
+      agent.disableNetConnect();
+      agent
+        .get('https://example.com')
+        .intercept({ path: '/' })
+        .reply(302, '', {
+          headers: { location: 'http://127.0.0.1/secret' },
+        });
+      const dispatch = mock.method(
+        publicAddressDispatcher,
+        'dispatch',
+        agent.dispatch.bind(agent),
       );
-      assert.equal(dispatch.mock.callCount(), 1);
-    } finally {
-      dispatch.mock.restore();
-      await agent.close();
-    }
-  });
+      const service = createFeedFetcherService({
+        defaultUserAgent: 'test',
+        requestTimeoutMs: 1000,
+        objectFileStorage: {} as never,
+        cacheStorage: {} as never,
+        partitionedRequestsStore: {} as never,
+      });
+
+      try {
+        await assert.rejects(
+          service.fetchFeedResponse('https://example.com/', {
+            outboundPurpose,
+          }),
+        );
+        assert.equal(dispatch.mock.callCount(), 1);
+      } finally {
+        dispatch.mock.restore();
+        await agent.close();
+      }
+    });
+  }
 
   it('drops credentials and changes POST to GET on a cross-origin redirect', async () => {
     const agent = new MockAgent();

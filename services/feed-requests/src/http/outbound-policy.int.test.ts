@@ -108,6 +108,23 @@ async function origin(
 
 const headers = { 'api-key': 'test-api-key' };
 
+for (const path of [
+  '/v1/feed-requests/guarded',
+  '/v1/feed-requests/guarded-delivery-preview',
+]) {
+  it(`does not expose the retired POST ${path} route`, async (t) => {
+    const { app } = createTestApp(t);
+    const response = await app.inject({
+      method: 'POST',
+      url: path,
+      headers,
+      payload: { url: 'https://example.com/feed.xml' },
+    });
+
+    assert.equal(response.statusCode, 404);
+  });
+}
+
 it('authenticates a stale delivery preview and reuses the fresh response', async (t) => {
   const { app, requests } = createTestApp(t, {
     allowedFeedIpRanges: '127.0.0.0/8',
@@ -134,7 +151,7 @@ it('authenticates a stale delivery preview and reuses the fresh response', async
   const request = () =>
     app.inject({
       method: 'POST',
-      url: '/v1/feed-requests/guarded-delivery-preview',
+      url: '/v1/feed-requests/delivery-preview',
       headers,
       payload: {
         url,
@@ -148,7 +165,10 @@ it('authenticates a stale delivery preview and reuses the fresh response', async
   assert.equal(calls, 1);
 });
 
-for (const endpoint of ['guarded', 'guarded-delivery-preview']) {
+for (const endpoint of [
+  '/v1/feed-requests',
+  '/v1/feed-requests/delivery-preview',
+]) {
   it(`rejects old unguarded cached content for ${endpoint}`, async (t) => {
     const { app, requests } = createTestApp(t);
     let calls = 0;
@@ -174,7 +194,7 @@ for (const endpoint of ['guarded', 'guarded-delivery-preview']) {
     });
     const result = await app.inject({
       method: 'POST',
-      url: `/v1/feed-requests/${endpoint}`,
+      url: endpoint,
       headers,
       payload: { url },
     });
@@ -199,7 +219,7 @@ for (const [allowedPurpose, allowedFeedIpRanges, allowedExternalIpRanges] of [
     });
     const feed = await app.inject({
       method: 'POST',
-      url: '/v1/feed-requests/guarded',
+      url: '/v1/feed-requests',
       headers,
       payload: { url },
     });
@@ -263,7 +283,10 @@ it('shares external cache across instances but rejects it after the policy chang
   assert.equal(calls, 1);
 });
 
-for (const endpoint of ['guarded', 'guarded-delivery-preview']) {
+for (const endpoint of [
+  '/v1/feed-requests',
+  '/v1/feed-requests/delivery-preview',
+]) {
   it(`returns a retry delay when the ${endpoint} budget is exhausted`, async (t) => {
     let calls = 0;
     const { app } = createTestApp(t, {
@@ -285,7 +308,7 @@ for (const endpoint of ['guarded', 'guarded-delivery-preview']) {
     });
     const result = await app.inject({
       method: 'POST',
-      url: `/v1/feed-requests/${endpoint}`,
+      url: endpoint,
       headers,
       payload: {
         url: 'https://example.com/feed',

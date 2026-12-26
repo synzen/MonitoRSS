@@ -309,39 +309,33 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     },
   );
 
-  for (const path of ['/v1/feed-requests', '/v1/feed-requests/guarded']) {
-    app.post(
-      path,
-      {
-        preHandler: requireApiKey,
-      },
-      async (request, reply) => {
-        const parsedBody = parseWithMessages(
-          fetchFeedInputSchema,
-          request.body,
-        );
+  app.post(
+    '/v1/feed-requests',
+    {
+      preHandler: requireApiKey,
+    },
+    async (request, reply) => {
+      const parsedBody = parseWithMessages(fetchFeedInputSchema, request.body);
 
-        if (!parsedBody.success) {
-          const response = {
-            statusCode: 400,
-            message: parsedBody.messages,
-            error: 'Bad Request',
-          };
+      if (!parsedBody.success) {
+        const response = {
+          statusCode: 400,
+          message: parsedBody.messages,
+          error: 'Bad Request',
+        };
 
-          logHttpException(request, {
-            name: 'BadRequestException',
-            message: parsedBody.messages,
-            response,
-          });
+        logHttpException(request, {
+          name: 'BadRequestException',
+          message: parsedBody.messages,
+          response,
+        });
 
-          return reply.code(400).send(response);
-        }
+        return reply.code(400).send(response);
+      }
 
-        return fetchFeedFlow.fetchFeed(parsedBody.data);
-      },
-    );
-  }
-
+      return fetchFeedFlow.fetchFeed(parsedBody.data);
+    },
+  );
   app.post(
     '/v1/feed-requests/external-content',
     { preHandler: requireApiKey },
@@ -360,42 +354,36 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
     },
   );
 
-  for (const path of [
+  app.post(
     '/v1/feed-requests/delivery-preview',
-    '/v1/feed-requests/guarded-delivery-preview',
-  ]) {
-    app.post(
-      path,
-      {
-        preHandler: requireApiKey,
-      },
-      async (request, reply) => {
-        const parsedBody = parseWithMessages(
-          fetchFeedDeliveryPreviewInputSchema,
-          request.body,
-        );
+    {
+      preHandler: requireApiKey,
+    },
+    async (request, reply) => {
+      const parsedBody = parseWithMessages(
+        fetchFeedDeliveryPreviewInputSchema,
+        request.body,
+      );
 
-        if (!parsedBody.success) {
-          const response = {
-            statusCode: 400,
-            message: parsedBody.messages,
-            error: 'Bad Request',
-          };
+      if (!parsedBody.success) {
+        const response = {
+          statusCode: 400,
+          message: parsedBody.messages,
+          error: 'Bad Request',
+        };
 
-          logHttpException(request, {
-            name: 'BadRequestException',
-            message: parsedBody.messages,
-            response,
-          });
+        logHttpException(request, {
+          name: 'BadRequestException',
+          message: parsedBody.messages,
+          response,
+        });
 
-          return reply.code(400).send(response);
-        }
+        return reply.code(400).send(response);
+      }
 
-        return fetchFeedFlow.fetchFeedDeliveryPreview(parsedBody.data);
-      },
-    );
-  }
-
+      return fetchFeedFlow.fetchFeedDeliveryPreview(parsedBody.data);
+    },
+  );
   app.post(
     '/v1/platform/classify-urls',
     {

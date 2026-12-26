@@ -74,7 +74,7 @@ export async function fetchFeed(
   return fetchFeedFromEndpoint(
     url,
     options,
-    `${options.serviceHost.replace(/\/$/, "")}/guarded`,
+    options.serviceHost.replace(/\/$/, ""),
   );
 }
 
@@ -239,8 +239,8 @@ export async function fetchFeedForDeliveryPreview(
     };
 
     const endpointUrl = serviceHost.endsWith("/")
-      ? `${serviceHost}guarded-delivery-preview`
-      : `${serviceHost}/guarded-delivery-preview`;
+      ? `${serviceHost}delivery-preview`
+      : `${serviceHost}/delivery-preview`;
 
     response = await pRetry(
       async () =>
