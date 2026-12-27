@@ -121,36 +121,6 @@ export class DiscordApiService {
     return this.executeBotRequest(`/guilds/${guildId}/members/${userId}`);
   }
 
-  async addGuildMemberRole(data: {
-    guildId: string;
-    userId: string;
-    roleId: string;
-  }): Promise<void> {
-    const { guildId, userId, roleId } = data;
-
-    await this.executeBotRequest(
-      `/guilds/${guildId}/members/${userId}/roles/${roleId}`,
-      {
-        method: "PUT",
-      },
-    );
-  }
-
-  async removeGuildMemberRole(data: {
-    guildId: string;
-    userId: string;
-    roleId: string;
-  }): Promise<void> {
-    const { guildId, userId, roleId } = data;
-
-    await this.executeBotRequest(
-      `/guilds/${guildId}/members/${userId}/roles/${roleId}`,
-      {
-        method: "DELETE",
-      },
-    );
-  }
-
   private async executeRequest(
     endpoint: `/${string}`,
     method: string,

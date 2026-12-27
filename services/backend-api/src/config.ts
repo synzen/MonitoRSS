@@ -91,9 +91,6 @@ const configSchema = z.object({
   BACKEND_API_DEFAULT_MAX_SUPPORTER_USER_FEEDS: z.coerce.number().default(5),
   BACKEND_API_MAX_DAILY_ARTICLES_SUPPORTER: z.coerce.number().default(100),
   BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT: z.coerce.number().default(0),
-  BACKEND_API_SUPPORTER_GUILD_ID: z.string().optional(),
-  BACKEND_API_SUPPORTER_ROLE_ID: z.string().optional(),
-  BACKEND_API_SUPPORTER_SUBROLE_IDS: z.string().optional(),
 
   // SMTP
   BACKEND_API_SMTP_HOST: z.string().optional(),

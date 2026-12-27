@@ -13,27 +13,6 @@ import { FeedRejectCode } from "../../src/shared/enums/feed-reject-code";
 describe("MessageBrokerEventsService", { concurrency: true }, () => {
   const harness = createMessageBrokerEventsHarness();
 
-  describe("handleSyncSupporterDiscordRoles", () => {
-    it("should call supportersService.syncDiscordSupporterRoles with the userId", async () => {
-      const ctx = harness.createContext();
-      const userId = "user-123";
-
-      await ctx.service.handleSyncSupporterDiscordRoles({
-        data: { userId },
-      });
-
-      assert.strictEqual(
-        ctx.supportersService.syncDiscordSupporterRoles.mock.callCount(),
-        1,
-      );
-      assert.deepStrictEqual(
-        ctx.supportersService.syncDiscordSupporterRoles.mock.calls[0]
-          ?.arguments,
-        [userId],
-      );
-    });
-  });
-
   describe("handleUrlFailing", () => {
     it("should update health status to Failing by url when no lookupKey", async () => {
       const ctx = harness.createContext();

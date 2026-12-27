@@ -394,20 +394,6 @@ export class PaddleWebhooksService {
     );
 
     await this.enforceFeedLimits(discordUserId);
-
-    try {
-      await this.deps.supportersService.syncDiscordSupporterRoles(
-        discordUserId,
-      );
-    } catch (err) {
-      logger.info(
-        "Error while syncing discord supporter roles after handling subscription updated event",
-        {
-          stack: (err as Error).stack,
-          supporterId: discordUserId,
-        },
-      );
-    }
   }
 
   async handleSubscriptionCancelledEvent(
@@ -445,20 +431,6 @@ export class PaddleWebhooksService {
 
     if (supporter?.id) {
       await this.enforceFeedLimits(supporter.id);
-
-      try {
-        await this.deps.supportersService.syncDiscordSupporterRoles(
-          supporter.id,
-        );
-      } catch (err) {
-        logger.info(
-          "Error while syncing discord supporter roles after handling subscription canceled event",
-          {
-            stack: (err as Error).stack,
-            supporterId: supporter.id,
-          },
-        );
-      }
     }
   }
 

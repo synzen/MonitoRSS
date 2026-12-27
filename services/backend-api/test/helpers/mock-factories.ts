@@ -241,32 +241,6 @@ export function createMockGuildSubscriptionsService(
   };
 }
 
-export interface MockDiscordApiServiceOptions {
-  guildMember?: { roles: string[] } | null;
-  addRoleError?: Error;
-  removeRoleError?: Error;
-}
-
-export interface MockDiscordApiServiceForSupporters {
-  getGuildMember: Mock<() => Promise<{ roles: string[] } | null>>;
-  addGuildMemberRole: Mock<() => Promise<void>>;
-  removeGuildMemberRole: Mock<() => Promise<void>>;
-}
-
-export function createMockDiscordApiServiceForSupporters(
-  options: MockDiscordApiServiceOptions = {},
-): MockDiscordApiServiceForSupporters {
-  return {
-    getGuildMember: mock.fn(async () => options.guildMember ?? { roles: [] }),
-    addGuildMemberRole: mock.fn(async () => {
-      if (options.addRoleError) throw options.addRoleError;
-    }),
-    removeGuildMemberRole: mock.fn(async () => {
-      if (options.removeRoleError) throw options.removeRoleError;
-    }),
-  };
-}
-
 export interface MockSupporterRepositoryOptions {
   findByIdResult?: unknown;
   aggregateWithPatronsResult?: unknown[];

@@ -6,7 +6,6 @@ import { UserMongooseRepository } from "../../src/repositories/mongoose/user.mon
 import { WorkspaceMongooseRepository } from "../../src/repositories/mongoose/workspace.mongoose.repository";
 import { PaddleWebhooksService } from "../../src/services/paddle-webhooks/paddle-webhooks.service";
 import type { PaddleService } from "../../src/services/paddle/paddle.service";
-import type { SupportersService } from "../../src/services/supporters/supporters.service";
 import type { UserFeedsService } from "../../src/services/user-feeds/user-feeds.service";
 import type {
   PaddleEventSubscriptionUpdated,
@@ -43,10 +42,6 @@ export interface MockPaddleService {
   getCustomer: Mock<(id: string) => Promise<{ email: string }>>;
 }
 
-export interface MockSupportersService {
-  syncDiscordSupporterRoles: Mock<(discordUserId: string) => Promise<void>>;
-}
-
 export interface MockUserFeedsService {
   enforceUserFeedLimit: Mock<(discordUserId: string) => Promise<void>>;
 }
@@ -60,9 +55,6 @@ export interface PaddleWebhooksContextOptions {
     }>;
     getCustomer?: (id: string) => Promise<{ email: string }>;
   };
-  supportersService?: {
-    syncDiscordSupporterRoles?: (discordUserId: string) => Promise<void>;
-  };
   userFeedsService?: {
     enforceUserFeedLimit?: (discordUserId: string) => Promise<void>;
   };
@@ -74,7 +66,6 @@ export interface PaddleWebhooksContext {
   userRepository: UserMongooseRepository;
   workspaceRepository: WorkspaceMongooseRepository;
   paddleService: MockPaddleService;
-  supportersService: MockSupportersService;
   userFeedsService: MockUserFeedsService;
   generateId(): string;
   createUser(overrides?: Partial<IUser>): Promise<IUser>;
@@ -122,16 +113,6 @@ function createMockPaddleService(
   };
 }
 
-function createMockSupportersService(
-  options: PaddleWebhooksContextOptions["supportersService"] = {},
-): MockSupportersService {
-  return {
-    syncDiscordSupporterRoles: mock.fn(
-      options.syncDiscordSupporterRoles ?? (async () => {}),
-    ),
-  };
-}
-
 function createMockUserFeedsService(
   options: PaddleWebhooksContextOptions["userFeedsService"] = {},
 ): MockUserFeedsService {
@@ -170,9 +151,6 @@ export function createPaddleWebhooksHarness(): PaddleWebhooksHarness {
       const config = { ...DEFAULT_CONFIG, ...options.config } as Config;
 
       const paddleService = createMockPaddleService(options.paddleService);
-      const supportersService = createMockSupportersService(
-        options.supportersService,
-      );
       const userFeedsService = createMockUserFeedsService(
         options.userFeedsService,
       );
@@ -180,7 +158,6 @@ export function createPaddleWebhooksHarness(): PaddleWebhooksHarness {
       const service = new PaddleWebhooksService({
         config,
         paddleService: paddleService as unknown as PaddleService,
-        supportersService: supportersService as unknown as SupportersService,
         userFeedsService: userFeedsService as unknown as UserFeedsService,
         supporterRepository,
         userRepository,
@@ -193,7 +170,6 @@ export function createPaddleWebhooksHarness(): PaddleWebhooksHarness {
         userRepository,
         workspaceRepository,
         paddleService,
-        supportersService,
         userFeedsService,
         generateId: generateTestId,
 

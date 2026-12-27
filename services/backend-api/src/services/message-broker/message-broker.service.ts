@@ -13,14 +13,6 @@ export class MessageBrokerService {
     ) => Promise<void>,
   ) {}
 
-  async publishSyncSupporterDiscordRoles(data: {
-    userId: string;
-  }): Promise<void> {
-    await this.publishMessage(MessageBrokerQueue.SyncSupporterDiscordRoles, {
-      data,
-    });
-  }
-
   async publishUrlFetchBatch(data: {
     rateSeconds: number;
     data: Array<{
@@ -40,10 +32,8 @@ export class MessageBrokerService {
     // (ADR-007): fail loud on producer-side misshape.
     UrlFetchBatchSchema.parse(message);
 
-    await this.publishMessage(
-      MessageBrokerQueue.UrlFetchBatch,
-      message,
-      { expiration: data.rateSeconds * 1000 },
-    );
+    await this.publishMessage(MessageBrokerQueue.UrlFetchBatch, message, {
+      expiration: data.rateSeconds * 1000,
+    });
   }
 }

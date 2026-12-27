@@ -1,4 +1,3 @@
-import { mock, type Mock } from "node:test";
 import dayjs from "dayjs";
 import type { Config } from "../../src/config";
 import type {
@@ -19,7 +18,6 @@ import {
   SubscriptionProductKey,
   SubscriptionStatus,
 } from "../../src/repositories/shared/enums";
-import type { DiscordApiService } from "../../src/services/discord-api/discord-api.service";
 import type { GuildSubscriptionFormatted } from "../../src/services/guild-subscriptions/types";
 import {
   createServiceTestContext,
@@ -52,38 +50,13 @@ export const TEST_DEFAULTS = {
   maxDailyArticlesSupporter: MAX_DAILY_ARTICLES_SUPPORTER,
 };
 
-export interface DiscordApiServiceMockOptions {
-  guildMember?: { roles: string[] } | null;
-  onAddRole?: (data: {
-    guildId: string;
-    userId: string;
-    roleId: string;
-  }) => void;
-  onRemoveRole?: (data: {
-    guildId: string;
-    userId: string;
-    roleId: string;
-  }) => void;
-}
-
 export interface GuildSubscriptionsServiceMockOptions {
   subscriptions?: GuildSubscriptionFormatted[];
 }
 
 export interface SupportersContextOptions {
   config?: Partial<Config>;
-  discordApiService?: DiscordApiServiceMockOptions;
   guildSubscriptionsService?: GuildSubscriptionsServiceMockOptions;
-}
-
-export interface MockDiscordApiService {
-  getGuildMember: Mock<() => Promise<{ roles: string[] } | null>>;
-  addGuildMemberRole: Mock<
-    (data: { guildId: string; userId: string; roleId: string }) => Promise<void>
-  >;
-  removeGuildMemberRole: Mock<
-    (data: { guildId: string; userId: string; roleId: string }) => Promise<void>
-  >;
 }
 
 export interface SupportersContext {
@@ -93,7 +66,6 @@ export interface SupportersContext {
   patronRepository: PatronMongooseRepository;
   userFeedLimitOverrideRepository: UserFeedLimitOverrideMongooseRepository;
   workspaceRepository: WorkspaceMongooseRepository;
-  discordApiService: MockDiscordApiService;
   generateId(): string;
   generateServerId(): string;
   createSupporter(overrides?: Partial<ISupporter>): Promise<ISupporter>;
@@ -126,24 +98,6 @@ export interface SupportersHarness {
   setup(): Promise<void>;
   teardown(): Promise<void>;
   createContext(options?: SupportersContextOptions): SupportersContext;
-}
-
-function createMockDiscordApiService(
-  options: DiscordApiServiceMockOptions = {},
-): MockDiscordApiService {
-  return {
-    getGuildMember: mock.fn(async () => options.guildMember ?? { roles: [] }),
-    addGuildMemberRole: mock.fn(
-      async (data: { guildId: string; userId: string; roleId: string }) => {
-        options.onAddRole?.(data);
-      },
-    ),
-    removeGuildMemberRole: mock.fn(
-      async (data: { guildId: string; userId: string; roleId: string }) => {
-        options.onRemoveRole?.(data);
-      },
-    ),
-  };
 }
 
 function createMockGuildSubscriptionsService(
@@ -190,9 +144,6 @@ export function createSupportersHarness(): SupportersHarness {
       const discordUserId = generateTestId();
       const config = { ...DEFAULT_CONFIG, ...options.config } as Config;
 
-      const discordApiService = createMockDiscordApiService(
-        options.discordApiService,
-      );
       const guildSubscriptionsService = createMockGuildSubscriptionsService(
         config,
         options.guildSubscriptionsService,
@@ -202,7 +153,6 @@ export function createSupportersHarness(): SupportersHarness {
         config,
         patronsService,
         guildSubscriptionsService,
-        discordApiService: discordApiService as unknown as DiscordApiService,
         supporterRepository,
         userFeedLimitOverrideRepository,
         patronRepository,
@@ -216,7 +166,6 @@ export function createSupportersHarness(): SupportersHarness {
         patronRepository,
         userFeedLimitOverrideRepository,
         workspaceRepository,
-        discordApiService,
         generateId: generateTestId,
         generateServerId: generateTestId,
 

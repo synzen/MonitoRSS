@@ -3,13 +3,11 @@ import type { ISupporterRepository } from "../../repositories/interfaces/support
 import type { IUserRepository } from "../../repositories/interfaces/user.types";
 import type { WorkspaceMongooseRepository } from "../../repositories/mongoose/workspace.mongoose.repository";
 import type { PaddleService } from "../paddle/paddle.service";
-import type { SupportersService } from "../supporters/supporters.service";
 import type { UserFeedsService } from "../user-feeds/user-feeds.service";
 
 export interface PaddleWebhooksServiceDeps {
   config: Config;
   paddleService: PaddleService;
-  supportersService: SupportersService;
   userFeedsService: UserFeedsService;
   supporterRepository: ISupporterRepository;
   userRepository: IUserRepository;

@@ -14,7 +14,6 @@ import {
   WebSocketShardEvents,
 } from "@discordjs/ws";
 import { AppConfig } from "./config";
-import { MessageBroker } from "./message-broker";
 import { DISCORD_PRESENCE_ACTIVITY_TYPE_IDS } from "./constants/discord-presence-activity-type.constants";
 import {
   DISCORD_PRESENCE_STATUS_TO_API_VALUE,
@@ -67,23 +66,12 @@ export interface DiscordClient {
 
 export async function createDiscordClient(
   config: AppConfig,
-  broker: MessageBroker,
 ): Promise<DiscordClient> {
   const rest = new REST({ version: "10" }).setToken(config.botToken);
 
-  let intents: GatewayIntentBits = undefined;
-
-  if (config.supporterGuildId) {
-    intents = GatewayIntentBits.GuildMembers;
-  }
-
-  if (!intents) {
-    intents = GatewayIntentBits.Guilds;
-  }
-
   const gateway = new WebSocketManager({
     token: config.botToken,
-    intents,
+    intents: GatewayIntentBits.Guilds,
     rest,
     compression: CompressionMethod.ZlibNative,
   });
@@ -152,7 +140,7 @@ export async function createDiscordClient(
   logger.info("Registering commands...");
   await registerCommands(client, config);
   logger.info("Listening to events...");
-  listenToEvents(client, config, broker);
+  listenToEvents(client);
 
   return {
     destroy() {
@@ -194,11 +182,7 @@ async function registerCommands(client: Client, config: AppConfig) {
   }
 }
 
-function listenToEvents(
-  client: Client,
-  config: AppConfig,
-  broker: MessageBroker,
-) {
+function listenToEvents(client: Client) {
   client.on(GatewayDispatchEvents.InteractionCreate, (interaction) => {
     if (interaction.data.type !== InteractionType.ApplicationCommand) {
       return;
@@ -216,23 +200,5 @@ function listenToEvents(
           });
         });
     }
-  });
-
-  if (!config.supporterGuildId) {
-    return;
-  }
-
-  client.on(GatewayDispatchEvents.GuildMemberAdd, ({ data }) => {
-    if (!data.user) {
-      return;
-    }
-
-    if (data.guild_id !== config.supporterGuildId) {
-      return;
-    }
-
-    broker.publishSupporterServerMemberJoined({
-      userId: data.user.id,
-    });
   });
 }

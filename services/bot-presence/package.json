@@ -17,8 +17,6 @@
     "@monitorss/logger": "^2.0.0",
     "@discordjs/rest": "^2.6.3",
     "@discordjs/ws": "^2.0.4",
-    "amqp-connection-manager": "^5.0.0",
-    "amqplib": "^2.2.0",
     "bufferutil": "^4.1.0",
     "utf-8-validate": "^6.0.6"
   },

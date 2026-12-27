@@ -372,7 +372,10 @@ describe("SupporterSubscriptionsService", { concurrency: true }, () => {
           }),
         AdditionalFeedsRequireTier3Exception,
       );
-      assert.strictEqual(ctx.paddleService.updateSubscriptionItems.mock.callCount(), 0);
+      assert.strictEqual(
+        ctx.paddleService.updateSubscriptionItems.mock.callCount(),
+        0,
+      );
     });
 
     it("throws when immediate_transaction is null", async () => {
@@ -415,7 +418,7 @@ describe("SupporterSubscriptionsService", { concurrency: true }, () => {
   });
 
   describe("changeSubscription", () => {
-    it("applies change and publishes sync message", async () => {
+    it("applies change and waits for the updated subscription", async () => {
       let callCount = 0;
       const ctx = harness.createContext({
         supportersService: {
@@ -446,14 +449,10 @@ describe("SupporterSubscriptionsService", { concurrency: true }, () => {
       });
 
       assert.strictEqual(
-        ctx.messageBrokerService.publishSyncSupporterDiscordRoles.mock.callCount(),
+        ctx.paddleService.updateSubscriptionItems.mock.callCount(),
         1,
       );
-      assert.deepStrictEqual(
-        ctx.messageBrokerService.publishSyncSupporterDiscordRoles.mock.calls[0]
-          ?.arguments[0],
-        { userId: "user-1" },
-      );
+      assert.ok(callCount >= 2);
     });
 
     it("throws when no subscription exists", async () => {

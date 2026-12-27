@@ -3,7 +3,6 @@ import type { Config } from "../../config";
 import premiumFeedPolicy from "../../shared/premium-feed-policy.json";
 import type { PatronsService } from "../patrons/patrons.service";
 import type { GuildSubscriptionsService } from "../guild-subscriptions/guild-subscriptions.service";
-import type { DiscordApiService } from "../discord-api/discord-api.service";
 import type {
   ISupporterRepository,
   SupportPatronAggregateResult,
@@ -44,7 +43,6 @@ export interface SupportersServiceDeps {
   config: Config;
   patronsService: PatronsService;
   guildSubscriptionsService: GuildSubscriptionsService;
-  discordApiService: DiscordApiService;
   supporterRepository: ISupporterRepository;
   userFeedLimitOverrideRepository: IUserFeedLimitOverrideRepository;
   patronRepository: IPatronRepository;
@@ -63,9 +61,6 @@ export class SupportersService {
   readonly defaultRateLimits: ArticleRateLimit[];
   readonly supporterRateLimits: ArticleRateLimit[];
   readonly enableSupporters?: boolean;
-  readonly supporterGuildId?: string;
-  readonly supporterRoleId?: string;
-  readonly supporterSubroleIds: string[];
 
   static PAST_DUE_GRACE_PERIOD_DAYS = 10;
 
@@ -91,12 +86,6 @@ export class SupportersService {
       config.BACKEND_API_MAX_DAILY_ARTICLES_DEFAULT,
     );
     this.enableSupporters = Boolean(config.BACKEND_API_ENABLE_SUPPORTERS);
-
-    this.supporterGuildId = config.BACKEND_API_SUPPORTER_GUILD_ID;
-    this.supporterRoleId = config.BACKEND_API_SUPPORTER_ROLE_ID;
-    this.supporterSubroleIds =
-      config.BACKEND_API_SUPPORTER_SUBROLE_IDS?.split(",").filter(Boolean) ||
-      [];
 
     this.defaultRateLimits = [
       {
@@ -723,123 +712,6 @@ export class SupportersService {
         pastDueGracePeriodEndDate,
       },
     };
-  }
-
-  async syncDiscordSupporterRoles(discordUserId: string): Promise<void> {
-    const { supporterGuildId, supporterRoleId, supporterSubroleIds } = this;
-
-    if (!supporterGuildId || !supporterRoleId || !supporterSubroleIds.length) {
-      return;
-    }
-
-    const { subscription } = await this.getSupporterSubscription({
-      discordUserId,
-    });
-
-    const member = await this.deps.discordApiService.getGuildMember(
-      supporterGuildId,
-      discordUserId,
-    );
-
-    if (!subscription) {
-      const allRelevantRoles = [supporterRoleId, ...supporterSubroleIds];
-
-      await Promise.all(
-        allRelevantRoles.map(async (roleId) => {
-          if (!member.roles.includes(roleId)) {
-            return;
-          }
-
-          try {
-            await this.deps.discordApiService.removeGuildMemberRole({
-              guildId: supporterGuildId,
-              userId: discordUserId,
-              roleId,
-            });
-          } catch (err) {
-            logger.error(
-              `Supporter roles: Failed to remove role ${roleId} from user ${discordUserId} in guild ${supporterGuildId}`,
-              {
-                stack: (err as Error).stack,
-              },
-            );
-          }
-        }),
-      );
-
-      return;
-    }
-
-    if (!member.roles.includes(supporterRoleId)) {
-      try {
-        await this.deps.discordApiService.addGuildMemberRole({
-          guildId: supporterGuildId,
-          userId: discordUserId,
-          roleId: supporterRoleId,
-        });
-      } catch (err) {
-        logger.error(
-          `Supporter roles: Failed to add role ${supporterRoleId} to user ${discordUserId} in guild ${supporterGuildId}`,
-          {
-            stack: (err as Error).stack,
-          },
-        );
-      }
-    }
-
-    let useRoleId: string | undefined = undefined;
-
-    if (subscription.product.key === SubscriptionProductKey.Tier1) {
-      useRoleId = supporterSubroleIds[0];
-    } else if (subscription.product.key === SubscriptionProductKey.Tier2) {
-      useRoleId = supporterSubroleIds[1];
-    } else if (subscription.product.key === SubscriptionProductKey.Tier3) {
-      useRoleId = supporterSubroleIds[2];
-    }
-
-    const removeRoleIds = supporterSubroleIds.filter(
-      (roleId) => roleId !== useRoleId,
-    );
-
-    await Promise.all(
-      removeRoleIds.map(async (roleId) => {
-        if (!member.roles.includes(roleId)) {
-          return;
-        }
-
-        try {
-          await this.deps.discordApiService.removeGuildMemberRole({
-            guildId: supporterGuildId,
-            userId: discordUserId,
-            roleId,
-          });
-        } catch (err) {
-          logger.error(
-            `Supporter roles: Failed to remove role ${roleId} from user ${discordUserId} in guild ${supporterGuildId}`,
-            {
-              stack: (err as Error).stack,
-            },
-          );
-        }
-      }),
-    );
-
-    if (useRoleId && !member.roles.includes(useRoleId)) {
-      try {
-        await this.deps.discordApiService.addGuildMemberRole({
-          guildId: supporterGuildId,
-          userId: discordUserId,
-          roleId: useRoleId,
-        });
-      } catch (err) {
-        logger.error(
-          `Supporter roles: Failed to add role ${useRoleId} to user ${discordUserId} in guild ${supporterGuildId}`,
-          {
-            stack: (err as Error).stack,
-          },
-        );
-      }
-    }
   }
 
   async getBenefitsOfAllDiscordUsers(): Promise<DiscordUserBenefits[]> {

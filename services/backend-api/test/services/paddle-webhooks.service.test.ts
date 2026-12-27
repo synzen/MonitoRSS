@@ -723,30 +723,6 @@ describe("PaddleWebhooksService", { concurrency: true }, () => {
       );
     });
 
-    it("calls syncDiscordSupporterRoles after upsert (error-safe)", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          syncDiscordSupporterRoles: async () => {
-            throw new Error("Discord API error");
-          },
-        },
-      });
-      const user = await ctx.createUser();
-      const now = new Date();
-
-      const event = ctx.createSubscriptionUpdatedEvent({
-        custom_data: { userId: user.id },
-        current_billing_period: {
-          starts_at: now.toISOString(),
-          ends_at: now.toISOString(),
-        },
-      });
-
-      await assert.doesNotReject(() =>
-        ctx.service.handleSubscriptionUpdatedEvent(event),
-      );
-    });
-
     it("maps past_due status correctly", async () => {
       const ctx = harness.createContext();
       const user = await ctx.createUser();
@@ -1084,10 +1060,6 @@ describe("PaddleWebhooksService", { concurrency: true }, () => {
         ctx.userFeedsService.enforceUserFeedLimit.mock.callCount(),
         0,
       );
-      assert.strictEqual(
-        ctx.supportersService.syncDiscordSupporterRoles.mock.callCount(),
-        0,
-      );
     });
 
     it("calls enforceUserFeedLimit when supporter found", async () => {
@@ -1137,50 +1109,5 @@ describe("PaddleWebhooksService", { concurrency: true }, () => {
       );
     });
 
-    it("calls syncDiscordSupporterRoles when supporter found (error-safe)", async () => {
-      const ctx = harness.createContext({
-        supportersService: {
-          syncDiscordSupporterRoles: async () => {
-            throw new Error("Discord API error");
-          },
-        },
-      });
-      const subscriptionId = ctx.generateId();
-      const discordUserId = ctx.generateId();
-
-      await ctx.createSupporter({
-        id: discordUserId,
-        paddleCustomer: {
-          customerId: ctx.generateId(),
-          email: "test@test.com",
-          lastCurrencyCodeUsed: "USD",
-          subscription: {
-            id: subscriptionId,
-            productKey: SubscriptionProductKey.Tier1,
-            status: SubscriptionStatus.Active,
-            currencyCode: "USD",
-            billingPeriodStart: new Date(),
-            billingPeriodEnd: dayjs().add(1, "month").toDate(),
-            billingInterval: "month",
-            benefits: {
-              maxUserFeeds: 35,
-              allowWebhooks: true,
-              dailyArticleLimit: 1000,
-              refreshRateSeconds: 120,
-            },
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          },
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-      });
-
-      const event = ctx.createSubscriptionCanceledEvent({ id: subscriptionId });
-
-      await assert.doesNotReject(() =>
-        ctx.service.handleSubscriptionCancelledEvent(event),
-      );
-    });
   });
 });

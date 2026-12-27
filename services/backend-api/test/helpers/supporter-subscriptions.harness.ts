@@ -4,7 +4,6 @@ import { UserMongooseRepository } from "../../src/repositories/mongoose/user.mon
 import { SupporterSubscriptionsService } from "../../src/services/supporter-subscriptions/supporter-subscriptions.service";
 import type { PaddleService } from "../../src/services/paddle/paddle.service";
 import type { SupportersService } from "../../src/services/supporters/supporters.service";
-import type { MessageBrokerService } from "../../src/services/message-broker/message-broker.service";
 import type { ISupporterRepository } from "../../src/repositories/interfaces/supporter.types";
 import type { IUser } from "../../src/repositories/interfaces/user.types";
 import type {
@@ -72,12 +71,6 @@ export interface MockSupportersService {
   >;
 }
 
-export interface MockMessageBrokerService {
-  publishSyncSupporterDiscordRoles: Mock<
-    (data: { userId: string }) => Promise<void>
-  >;
-}
-
 export interface MockSupporterRepository {
   nullifySubscriptionBySubscriptionId: Mock<
     (subscriptionId: string) => Promise<null>
@@ -126,11 +119,6 @@ export interface SupporterSubscriptionsContextOptions {
       } | null;
     }>;
   };
-  messageBrokerService?: {
-    publishSyncSupporterDiscordRoles?: (data: {
-      userId: string;
-    }) => Promise<void>;
-  };
   supporterRepository?: {
     nullifySubscriptionBySubscriptionId?: (
       subscriptionId: string,
@@ -143,7 +131,6 @@ export interface SupporterSubscriptionsContext {
   userRepository: UserMongooseRepository;
   paddleService: MockPaddleService;
   supportersService: MockSupportersService;
-  messageBrokerService: MockMessageBrokerService;
   supporterRepository: MockSupporterRepository;
   generateId(): string;
   createUser(overrides?: Partial<IUser>): Promise<IUser>;
@@ -180,13 +167,16 @@ function createMockPaddleService(
     executeApiCall,
     // Mirror the real PaddleService: this routes through executeApiCall so a
     // test that stubs executeApiCall still drives the returned transaction id.
-    getUpdatePaymentMethodTransaction: mock.fn(async (subscriptionId: string) => {
-      const response = await executeApiCall<PaddleSubscriptionUpdatePaymentMethodResponse>(
-        `/subscriptions/${subscriptionId}/update-payment-method-transaction`,
-      );
+    getUpdatePaymentMethodTransaction: mock.fn(
+      async (subscriptionId: string) => {
+        const response =
+          await executeApiCall<PaddleSubscriptionUpdatePaymentMethodResponse>(
+            `/subscriptions/${subscriptionId}/update-payment-method-transaction`,
+          );
 
-      return { id: response.data.id };
-    }),
+        return { id: response.data.id };
+      },
+    ),
     // Mirror the real PaddleService: route through executeApiCall so a test that
     // stubs executeApiCall still drives the returned preview/change response.
     updateSubscriptionItems: mock.fn(
@@ -214,16 +204,6 @@ function createMockSupportersService(
           customer: null,
           subscription: null,
         })),
-    ),
-  };
-}
-
-function createMockMessageBrokerService(
-  options: SupporterSubscriptionsContextOptions["messageBrokerService"] = {},
-): MockMessageBrokerService {
-  return {
-    publishSyncSupporterDiscordRoles: mock.fn(
-      options.publishSyncSupporterDiscordRoles ?? (async () => {}),
     ),
   };
 }
@@ -261,9 +241,6 @@ export function createSupporterSubscriptionsHarness(): SupporterSubscriptionsHar
       const supportersService = createMockSupportersService(
         options.supportersService,
       );
-      const messageBrokerService = createMockMessageBrokerService(
-        options.messageBrokerService,
-      );
       const supporterRepository = createMockSupporterRepository(
         options.supporterRepository,
       );
@@ -272,8 +249,6 @@ export function createSupporterSubscriptionsHarness(): SupporterSubscriptionsHar
         config,
         paddleService: paddleService as unknown as PaddleService,
         supportersService: supportersService as unknown as SupportersService,
-        messageBrokerService:
-          messageBrokerService as unknown as MessageBrokerService,
         supporterRepository:
           supporterRepository as unknown as ISupporterRepository,
         userRepository,
@@ -284,7 +259,6 @@ export function createSupporterSubscriptionsHarness(): SupporterSubscriptionsHar
         userRepository,
         paddleService,
         supportersService,
-        messageBrokerService,
         supporterRepository,
         generateId: generateTestId,
 

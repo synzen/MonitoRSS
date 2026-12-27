@@ -29,11 +29,6 @@ export {
 } from "./events/url-rejected-disable-feeds";
 
 export {
-  SyncSupporterDiscordRolesSchema,
-  type SyncSupporterDiscordRolesPayload,
-} from "./events/sync-supporter-discord-roles";
-
-export {
   FeedDeliverArticlesSchema,
   type FeedDeliverArticlesPayload,
   type DiscordMediumEvent,

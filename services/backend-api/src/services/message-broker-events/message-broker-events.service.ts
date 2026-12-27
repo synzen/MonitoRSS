@@ -65,14 +65,6 @@ export class MessageBrokerEventsService {
     logger.info("Registering message broker consumers...");
 
     this.consumers.push(
-      createQueueConsumer(MessageBrokerQueue.SyncSupporterDiscordRoles, (msg) =>
-        this.handleSyncSupporterDiscordRoles(
-          msg as { data: { userId: string } },
-        ),
-      ),
-    );
-
-    this.consumers.push(
       createQueueConsumer(MessageBrokerQueue.UrlFailing, (msg) =>
         this.handleUrlFailing(
           msg as { data: { lookupKey?: string; url: string } },
@@ -137,7 +129,6 @@ export class MessageBrokerEventsService {
 
     logger.info(
       `Registered ${this.consumers.length} message broker consumers for queues: ` +
-        `${MessageBrokerQueue.SyncSupporterDiscordRoles}, ` +
         `${MessageBrokerQueue.UrlFailing}, ` +
         `${MessageBrokerQueue.UrlFetchCompleted}, ` +
         `${MessageBrokerQueue.UrlRejectedDisableFeeds}, ` +
@@ -150,15 +141,6 @@ export class MessageBrokerEventsService {
   async close(): Promise<void> {
     await Promise.all(this.consumers.map((c) => c.close()));
     logger.info("Message broker consumers closed");
-  }
-
-  async handleSyncSupporterDiscordRoles({
-    data: { userId },
-  }: {
-    data: { userId: string };
-  }): Promise<void> {
-    logger.info(`User ${userId} has joined support server`);
-    await this.deps.supportersService.syncDiscordSupporterRoles(userId);
   }
 
   async handleUrlFailing({
@@ -293,7 +275,8 @@ export class MessageBrokerEventsService {
     lookupKey?: string;
     occurredAt: number;
   }): Promise<void> {
-    const staleness = (this.deps.now ? this.deps.now() : Date.now()) - occurredAt;
+    const staleness =
+      (this.deps.now ? this.deps.now() : Date.now()) - occurredAt;
 
     if (staleness > SCHEDULED_TRIGGER_STALENESS_MS) {
       logger.warn(

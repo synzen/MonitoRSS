@@ -241,7 +241,6 @@ export function createContainer(deps: {
     config: deps.config,
     patronsService,
     guildSubscriptionsService,
-    discordApiService,
     supporterRepository,
     userFeedLimitOverrideRepository,
     patronRepository,
@@ -401,7 +400,6 @@ export function createContainer(deps: {
   const paddleWebhooksService = new PaddleWebhooksService({
     config: deps.config,
     paddleService,
-    supportersService,
     userFeedsService,
     supporterRepository,
     userRepository,
@@ -413,7 +411,6 @@ export function createContainer(deps: {
     supportersService,
     userRepository,
     supporterRepository,
-    messageBrokerService,
     paddleService,
   });
 

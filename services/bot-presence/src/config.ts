@@ -4,8 +4,6 @@ import { DiscordPresenceActivityType } from "./constants/discord-presence-activi
 export interface AppConfig {
   botToken: string;
   botClientId?: string;
-  supporterGuildId?: string;
-  rabbitMqUrl: string;
   presenceStatus: {
     status: DiscordPresenceStatus;
     activity?: {
@@ -22,14 +20,6 @@ export function loadConfig(): AppConfig {
   if (!botToken) {
     throw new Error(
       "Config validation failed\nBOT_PRESENCE_DISCORD_BOT_TOKEN is required",
-    );
-  }
-
-  const rabbitMqUrlRaw = process.env.BOT_PRESENCE_RABBITMQ_URL;
-
-  if (!rabbitMqUrlRaw) {
-    throw new Error(
-      "Config validation failed\nBOT_PRESENCE_RABBITMQ_URL is required",
     );
   }
 
@@ -81,8 +71,6 @@ export function loadConfig(): AppConfig {
   return {
     botToken,
     botClientId: process.env.BOT_PRESENCE_DISCORD_BOT_CLIENT_ID,
-    supporterGuildId: process.env.BOT_PRESENCE_SUPPORTER_GUILD_ID,
-    rabbitMqUrl: encodeURI(rabbitMqUrlRaw),
     presenceStatus,
   };
 }

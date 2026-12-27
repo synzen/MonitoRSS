@@ -72,7 +72,6 @@ export interface MockUserFeedRepository {
 }
 
 export interface MockSupportersService {
-  syncDiscordSupporterRoles: ReturnType<typeof mock.fn>;
   getBenefitsOfDiscordUser: ReturnType<typeof mock.fn>;
   resolveFeedBenefits: ReturnType<typeof mock.fn>;
 }
@@ -144,8 +143,8 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
         ),
         claimScheduledDeliveryOccurrence: mock.fn(() =>
           Promise.resolve(
-            options.userFeedRepository?.claimScheduledDeliveryOccurrenceResult ??
-              true,
+            options.userFeedRepository
+              ?.claimScheduledDeliveryOccurrenceResult ?? true,
           ),
         ),
         findIdsWithoutDisabledCode: mock.fn(() =>
@@ -183,7 +182,6 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
         ),
       );
       const supportersService: MockSupportersService = {
-        syncDiscordSupporterRoles: mock.fn(() => Promise.resolve()),
         getBenefitsOfDiscordUser,
         resolveFeedBenefits: mock.fn(async (scope: FeedBenefitsScope) => ({
           maxFeeds: 0,
@@ -195,7 +193,10 @@ export function createMessageBrokerEventsHarness(): MessageBrokerEventsHarness {
           ...(options.supportersService?.resolveFeedBenefitsResult ??
             (scope.scope === "personal"
               ? await getBenefitsOfDiscordUser(scope.discordUserId)
-              : { allowCustomPlaceholders: false, allowExternalProperties: false })),
+              : {
+                  allowCustomPlaceholders: false,
+                  allowExternalProperties: false,
+                })),
         })),
       };
 

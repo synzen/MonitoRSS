@@ -8,7 +8,6 @@ import {
 import { pollUntil } from "../../shared/utils/poll-until";
 import { formatCurrency } from "../../shared/utils/format-currency";
 import { workspaceTierSupportsAdditionalFeeds } from "../../shared/utils/billing";
-import type { MessageBrokerService } from "../message-broker/message-broker.service";
 import type { PaddleService } from "../paddle/paddle.service";
 import { SubscriptionProductKey } from "../paddle/types";
 import type { SupportersService } from "../supporters/supporters.service";
@@ -27,7 +26,6 @@ export interface SupporterSubscriptionsServiceDeps {
   supportersService: SupportersService;
   userRepository: IUserRepository;
   supporterRepository: ISupporterRepository;
-  messageBrokerService: MessageBrokerService;
   paddleService: PaddleService;
 }
 
@@ -335,12 +333,6 @@ export class SupporterSubscriptionsService {
         );
       },
     });
-
-    if (discordUserId) {
-      this.deps.messageBrokerService.publishSyncSupporterDiscordRoles({
-        userId: discordUserId,
-      });
-    }
   }
 
   async cancelSubscription({
@@ -465,7 +457,9 @@ export class SupporterSubscriptionsService {
     const { products } = await this.deps.paddleService.getProducts();
     const productKeyByPriceId = new Map(
       products.flatMap((product) =>
-        product.prices.map((price) => [price.id, product.customData?.key] as const),
+        product.prices.map(
+          (price) => [price.id, product.customData?.key] as const,
+        ),
       ),
     );
     const addonItem = items.find(
