@@ -37,17 +37,14 @@ const SEEDED_CONTENTS_SHA1 = '091d9d3d99faee4adff2cd0673366bd34c72582b';
 describe('HTTP app (Integration)', () => {
   let app: FastifyInstance;
   let store: ReturnType<typeof createPartitionedRequestsStore>;
+  let feedFetcher: ReturnType<typeof createFeedFetcherService>;
 
   before(async () => {
     await setupPostgresTests();
 
     store = createPartitionedRequestsStore(getTestPool());
 
-    // The read paths under test only touch decodeResponseContent (pure zlib)
-    // and getLimitForUrl (pure in-memory map), so the storage collaborators
-    // are never invoked and stay as dummies. Fetch-triggering paths are
-    // covered by the mocked-deps unit suite (src/http/app.test.ts).
-    const feedFetcher = createFeedFetcherService({
+    feedFetcher = createFeedFetcherService({
       defaultUserAgent: 'MonitoRSS',
       requestTimeoutMs: 15000,
       objectFileStorage: {} as never,
@@ -93,6 +90,18 @@ describe('HTTP app (Integration)', () => {
     requestInitiatedAt: new Date(),
     response: null,
     ...overrides,
+  });
+
+  const buildStoredResponse = (
+    contents: string,
+    hashKey: string,
+  ): NonNullable<PartitionedRequestInsert['response']> => ({
+    statusCode: 200,
+    textHash: null,
+    s3ObjectKey: null,
+    redisCacheKey: 'legacy-cache-key',
+    headers: {},
+    body: { hashKey, contents },
   });
 
   describe('GET /v1/feed-requests', () => {
@@ -160,6 +169,88 @@ describe('HTTP app (Integration)', () => {
         Math.floor(retryDate.getTime() / 1000),
       );
       assert.strictEqual(body.result.feedHostGlobalRateLimit, null);
+    });
+  });
+
+  describe('POST /v1/feed-requests', () => {
+    it('returns the same hash match and full body responses for cached content', async () => {
+      await store.flushInserts([
+        buildInsert({
+          response: buildStoredResponse(SEEDED_CONTENTS, 'first-body'),
+        }),
+      ]);
+
+      const request = {
+        method: 'POST' as const,
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+      };
+      const match = await app.inject({
+        ...request,
+        payload: { url, hashToCompare: SEEDED_CONTENTS_SHA1 },
+      });
+      assert.strictEqual(match.statusCode, 200);
+      assert.deepStrictEqual(match.json(), { requestStatus: 'MATCHED_HASH' });
+
+      for (const hashToCompare of ['0'.repeat(40), 'previous\0hash']) {
+        const mismatch = await app.inject({
+          ...request,
+          payload: { url, hashToCompare },
+        });
+        assert.strictEqual(mismatch.statusCode, 200);
+        assert.deepStrictEqual(mismatch.json(), {
+          requestStatus: 'SUCCESS',
+          response: {
+            hash: SEEDED_CONTENTS_SHA1,
+            body: 'feed contents',
+            statusCode: 200,
+          },
+        });
+      }
+    });
+
+    it('refreshes a stale hash match when requested and returns the new body', async (t) => {
+      const staleAt = dayjs().subtract(10, 'minute').toDate();
+      await store.flushInserts([
+        buildInsert({
+          createdAt: staleAt,
+          requestInitiatedAt: staleAt,
+          response: buildStoredResponse(SEEDED_CONTENTS, 'stale-body'),
+        }),
+      ]);
+
+      const updatedBody = (
+        await deflatePromise(Buffer.from('updated contents'))
+      ).toString('base64');
+      const fetch = t.mock.method(
+        feedFetcher,
+        'fetchAndSaveResponse',
+        async () => ({
+          request: buildInsert({
+            id: '22222222-2222-4222-8222-222222222222',
+            response: buildStoredResponse(updatedBody, 'updated-body'),
+          }),
+        }),
+      );
+
+      const result = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: {
+          url,
+          hashToCompare: SEEDED_CONTENTS_SHA1,
+          executeFetchIfStale: true,
+          stalenessThresholdSeconds: 300,
+        },
+      });
+
+      assert.strictEqual(result.statusCode, 200);
+      assert.strictEqual(fetch.mock.callCount(), 1);
+      const body = result.json();
+      assert.strictEqual(body.requestStatus, 'SUCCESS');
+      assert.notStrictEqual(body.response.hash, SEEDED_CONTENTS_SHA1);
+      assert.strictEqual(body.response.body, 'updated contents');
     });
   });
 

@@ -136,6 +136,70 @@ describe('PartitionedRequestsStore (Integration)', () => {
     });
   });
 
+  it('omits the cached body only when the supplied hash matches exactly', async () => {
+    const store = createPartitionedRequestsStore(getTestPool());
+    const contents = Buffer.from('cached feed contents').toString('base64');
+    const insert = buildInsert({
+      response: {
+        statusCode: 200,
+        textHash: null,
+        s3ObjectKey: null,
+        redisCacheKey: null,
+        headers: {},
+        body: { hashKey: randomUUID(), contents },
+      },
+    });
+    await store.flushInserts([insert]);
+
+    const read = await store.getLatestRequestWithResponseBody(url);
+    const hash = read?.response?.textHash;
+    assert.ok(hash);
+
+    for (const getRequest of [
+      store.getLatestRequestWithResponseBody,
+      store.getLatestRequestNon304,
+      store.getLatestRequestAnyStatus,
+    ]) {
+      const matched = await getRequest(url, hash);
+      assert.strictEqual(matched?.id, insert.id);
+      assert.strictEqual(matched?.response?.textHash, hash);
+      assert.strictEqual(matched?.response?.content, null);
+      assert.strictEqual(matched?.responseBodyOmitted, true);
+
+      const mismatched = await getRequest(url, hash.toUpperCase());
+      assert.strictEqual(mismatched?.response?.content, contents);
+    }
+  });
+
+  it('preserves the fallback for a legacy request with an empty Postgres body', async () => {
+    const store = createPartitionedRequestsStore(getTestPool());
+    await store.flushInserts([
+      buildInsert({
+        response: {
+          statusCode: 200,
+          textHash: null,
+          s3ObjectKey: null,
+          redisCacheKey: 'legacy-cache-key',
+          headers: {},
+          body: { hashKey: randomUUID(), contents: '' },
+        },
+      }),
+    ]);
+
+    const latest = await store.getLatestRequestNon304(url);
+    const hash = latest?.response?.textHash;
+    assert.ok(hash);
+    assert.strictEqual(
+      await store.getLatestRequestWithResponseBody(url, hash),
+      null,
+    );
+
+    const fallback = await store.getLatestRequestNon304(url, hash);
+    assert.strictEqual(fallback?.response?.redisCacheKey, 'legacy-cache-key');
+    assert.strictEqual(fallback?.response?.content, '');
+    assert.strictEqual(fallback?.responseBodyOmitted, undefined);
+  });
+
   describe('wasRequestedInPastSeconds', () => {
     it('returns true for a request within the window and false outside it', async () => {
       const store = createPartitionedRequestsStore(getTestPool());

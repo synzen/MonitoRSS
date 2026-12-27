@@ -21,7 +21,10 @@ import {
   type PlatformHttpGet,
   type PlatformProviderRouter,
 } from '../platform-providers/types';
-import type { PartitionedRequestsStore } from '../stores/postgres/partitioned-requests-store';
+import type {
+  PartitionedRequestsStore,
+  StoredRequest,
+} from '../stores/postgres/partitioned-requests-store';
 import {
   RequestSource,
   RequestStatus,
@@ -163,6 +166,7 @@ export interface FeedFetcherService {
   getLatestRequest(params: {
     url: string;
     lookupKey: string | undefined;
+    hashToCompare?: string;
   }): Promise<{
     request: Request;
     decodedResponseText: string | null | undefined;
@@ -170,6 +174,7 @@ export interface FeedFetcherService {
   getLatestRequestNon304(params: {
     url: string;
     lookupKey: string | undefined;
+    hashToCompare?: string;
   }): Promise<{
     request: Request;
     decodedResponseText: string | null | undefined;
@@ -261,8 +266,12 @@ export function createFeedFetcherService({
       .digest('hex');
 
   const decodeStoredResponseText = async (
-    request: Request,
+    request: StoredRequest,
   ): Promise<string | null> => {
+    if (request.responseBodyOmitted) {
+      return null;
+    }
+
     if (request.response?.redisCacheKey || request.response?.content) {
       let compressedText: string | null = null;
 
@@ -292,10 +301,11 @@ export function createFeedFetcherService({
     canReuseCachedResponse(request, purpose) {
       return request.fetchOptions?.networkPolicyId === policyId(purpose);
     },
-    async getLatestRequest({ url, lookupKey }) {
+    async getLatestRequest({ url, lookupKey, hashToCompare }) {
       const request =
         await partitionedRequestsStore.getLatestRequestWithResponseBody(
           lookupKey || url,
+          hashToCompare,
         );
 
       if (!request) {
@@ -311,9 +321,10 @@ export function createFeedFetcherService({
       return { request, decodedResponseText };
     },
 
-    async getLatestRequestNon304({ url, lookupKey }) {
+    async getLatestRequestNon304({ url, lookupKey, hashToCompare }) {
       const request = await partitionedRequestsStore.getLatestRequestNon304(
         lookupKey || url,
+        hashToCompare,
       );
 
       if (!request) {

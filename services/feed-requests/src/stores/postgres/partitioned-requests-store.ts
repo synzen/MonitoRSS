@@ -15,6 +15,11 @@ const sha1 = createHash('sha1');
 const FLUSH_MAX_ATTEMPTS = 3;
 const FLUSH_RETRY_BASE_DELAY_MS = 100;
 const POSTGRES_DEADLOCK_SQLSTATE = '40P01';
+const RESPONSE_BODY_FIELDS = `
+  CASE WHEN res.content_hash COLLATE "C" = ? AND octet_length(res.content) > 0
+    THEN NULL ELSE res.content END AS response_body_content,
+  res.content_hash AS response_content_hash,
+  COALESCE(octet_length(res.content) > 0, false) AS has_response_body`;
 
 function isDeadlockError(err: unknown): boolean {
   const error = err as { code?: string; message?: string };
@@ -27,6 +32,14 @@ function isDeadlockError(err: unknown): boolean {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function toStoredBodyHash(hash: string | undefined): string | null {
+  return hash?.length === 40 && /^[0-9a-f]{40}$/.test(hash) ? hash : null;
+}
+
+export interface StoredRequest extends Request {
+  responseBodyOmitted?: true;
 }
 
 export interface PartitionedRequestsStore {
@@ -78,9 +91,18 @@ export interface PartitionedRequestsStore {
       } | null;
     }>
   >;
-  getLatestRequestWithResponseBody(lookupKey: string): Promise<Request | null>;
-  getLatestRequestNon304(lookupKey: string): Promise<Request | null>;
-  getLatestRequestAnyStatus(lookupKey: string): Promise<Request | null>;
+  getLatestRequestWithResponseBody(
+    lookupKey: string,
+    hashToCompare?: string,
+  ): Promise<StoredRequest | null>;
+  getLatestRequestNon304(
+    lookupKey: string,
+    hashToCompare?: string,
+  ): Promise<StoredRequest | null>;
+  getLatestRequestAnyStatus(
+    lookupKey: string,
+    hashToCompare?: string,
+  ): Promise<StoredRequest | null>;
 }
 
 export function createPartitionedRequestsStore(
@@ -401,7 +423,7 @@ export function createPartitionedRequestsStore(
       }));
     },
 
-    async getLatestRequestWithResponseBody(lookupKey) {
+    async getLatestRequestWithResponseBody(lookupKey, hashToCompare) {
       // The lookup walks the partition's btree newest-first and heap-checks
       // every row until it finds one with a stored body. For feeds with a
       // long run of 304/no-body requests that walk grows unbounded and
@@ -412,8 +434,7 @@ export function createPartitionedRequestsStore(
 
       for (const bound of bounds) {
         const rows = (await query(
-          `SELECT req.*, res.content AS response_body_content,
-          res.content_hash AS response_content_hash
+          `SELECT req.*, ${RESPONSE_BODY_FIELDS}
          FROM request_partitioned req
          LEFT JOIN response_bodies res
          ON req.response_body_hash_key = res.hash_key
@@ -423,7 +444,7 @@ export function createPartitionedRequestsStore(
          AND created_at >= now() - ?::interval
          ORDER BY created_at DESC
          LIMIT 1`,
-          [lookupKey, bound],
+          [toStoredBodyHash(hashToCompare), lookupKey, bound],
         )) as unknown as JoinedRequestRow[];
 
         const result = rows[0];
@@ -432,7 +453,7 @@ export function createPartitionedRequestsStore(
           continue;
         }
 
-        if (!result.response_body_content) {
+        if (!result.has_response_body) {
           /**
            * Handle cases where response bodies were temporarily stored in S3 and Redis instead
            */
@@ -445,10 +466,9 @@ export function createPartitionedRequestsStore(
       return null;
     },
 
-    async getLatestRequestNon304(lookupKey) {
+    async getLatestRequestNon304(lookupKey, hashToCompare) {
       const rows = (await query(
-        `SELECT req.*, res.content AS response_body_content,
-        res.content_hash AS response_content_hash
+        `SELECT req.*, ${RESPONSE_BODY_FIELDS}
        FROM request_partitioned req
        LEFT JOIN response_bodies res
        ON req.response_body_hash_key = res.hash_key
@@ -456,7 +476,7 @@ export function createPartitionedRequestsStore(
        AND (req.response_status_code != 304 OR req.response_status_code IS NULL)
        ORDER BY created_at DESC
        LIMIT 1`,
-        [lookupKey],
+        [toStoredBodyHash(hashToCompare), lookupKey],
       )) as unknown as JoinedRequestRow[];
 
       const result = rows[0];
@@ -468,17 +488,16 @@ export function createPartitionedRequestsStore(
       return mapPartitionedRequestToModel(result);
     },
 
-    async getLatestRequestAnyStatus(lookupKey) {
+    async getLatestRequestAnyStatus(lookupKey, hashToCompare) {
       const rows = (await query(
-        `SELECT req.*, res.content AS response_body_content,
-        res.content_hash AS response_content_hash
+        `SELECT req.*, ${RESPONSE_BODY_FIELDS}
        FROM request_partitioned req
        LEFT JOIN response_bodies res
        ON req.response_body_hash_key = res.hash_key
        WHERE req.lookup_key = ?
        ORDER BY created_at DESC
        LIMIT 1`,
-        [lookupKey],
+        [toStoredBodyHash(hashToCompare), lookupKey],
       )) as unknown as JoinedRequestRow[];
 
       const result = rows[0];
@@ -516,9 +535,10 @@ interface JoinedRequestRow extends RequestRow {
   response_body_hash_key: string | null;
   response_body_content: string | null;
   response_content_hash: string | null;
+  has_response_body: boolean;
 }
 
-function mapPartitionedRequestToModel(result: JoinedRequestRow): Request {
+function mapPartitionedRequestToModel(result: JoinedRequestRow): StoredRequest {
   const request: Request = {
     id: result.id,
     status: result.status,
@@ -548,7 +568,9 @@ function mapPartitionedRequestToModel(result: JoinedRequestRow): Request {
       : null,
   };
 
-  return request;
+  return result.has_response_body && result.response_body_content === null
+    ? { ...request, responseBodyOmitted: true }
+    : request;
 }
 
 export default createPartitionedRequestsStore;

@@ -241,6 +241,7 @@ export function createFetchFeedFlow({
     const lookupParams = {
       url: data.url,
       lookupKey: data.lookupDetails?.key,
+      hashToCompare: data.hashToCompare,
     };
 
     const getLatestRequest = async () => {
@@ -359,7 +360,10 @@ export function createFetchFeedFlow({
 
     // 1. Get latest request (any status, including errors)
     let latestRequest =
-      await partitionedRequestsStore.getLatestRequestAnyStatus(lookupKey);
+      await partitionedRequestsStore.getLatestRequestAnyStatus(
+        lookupKey,
+        data.hashToCompare,
+      );
 
     if (
       latestRequest &&
@@ -390,8 +394,10 @@ export function createFetchFeedFlow({
       );
 
       // Re-fetch latest
-      latestRequest =
-        await partitionedRequestsStore.getLatestRequestAnyStatus(lookupKey);
+      latestRequest = await partitionedRequestsStore.getLatestRequestAnyStatus(
+        lookupKey,
+        data.hashToCompare,
+      );
 
       if (
         latestRequest &&
