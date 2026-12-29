@@ -2,7 +2,7 @@ import { ReactNode, Suspense } from "react";
 import { Button, Center, Spinner, VisuallyHidden } from "@chakra-ui/react";
 import { Navigate, Outlet, useParams } from "react-router-dom";
 import { pages } from "@/constants";
-import { FeedScopeProvider } from "@/features/feed";
+import { FeedScopeProvider } from "@/shared/feedScope";
 import RouteParams from "@/types/RouteParams";
 import { usePaddleContext } from "@/features/subscriptionProducts";
 import ApiAdapterError from "@/utils/ApiAdapterError";
@@ -58,6 +58,7 @@ export const WorkspaceScopeLayout = ({ header }: { header?: ReactNode }) => {
           workspaceName: workspace?.name,
           maxFeeds: workspace?.maxFeeds,
           maxDailyArticles: workspace?.maxDailyArticles,
+          feedFeatures: workspace?.feedFeatures,
           // Dormant = billing exists on this instance but the workspace has no
           // active subscription; feed UI swaps to activation prompts.
           workspaceDormant: workspace ? isPaddleConfigured && !workspace.subscription : undefined,

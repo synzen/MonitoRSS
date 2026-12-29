@@ -93,8 +93,16 @@ export async function getWorkspaceHandler(
       )
     : null;
 
-  const { maxFeeds, maxDailyArticles } =
-    await supportersService.getWorkspaceBenefits(workspace.id);
+  const {
+    maxFeeds,
+    maxDailyArticles,
+    allowWebhooks,
+    allowCustomPlaceholders,
+    allowExternalProperties,
+  } = await supportersService.resolveFeedBenefits({
+    scope: "workspace",
+    workspaceId: workspace.id,
+  });
 
   // The workspace's Reddit connection state with named attribution ("Connected
   // by X"), so members always see whose personal grant backs the workspace.
@@ -153,6 +161,11 @@ export async function getWorkspaceHandler(
       role,
       maxFeeds,
       maxDailyArticles,
+      feedFeatures: {
+        allowWebhooks,
+        allowCustomPlaceholders,
+        allowExternalProperties,
+      },
       redditConnection,
       subscription,
       conversion,
