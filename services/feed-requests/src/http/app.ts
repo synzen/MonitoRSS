@@ -14,6 +14,7 @@ import type { RequestBudget } from '@monitorss/contracts';
 import logger from '../utils/logger';
 import type { FeedFetcherService } from '../feed-fetcher/feed-fetcher';
 import {
+  type FetchFeedDetails,
   fetchFeedInputSchema,
   fetchFeedDeliveryPreviewInputSchema,
   getFeedRequestsQuerySchema,
@@ -122,10 +123,77 @@ export interface HttpAppDeps {
   resolvePlatformUrl: (url: string) => string | null;
 }
 
+const FEED_MEDIA_TYPE = 'application/vnd.monitorss.feed.deflate';
+
+function explicitQuality(header: string | undefined, token: string) {
+  for (const part of header?.toLowerCase().split(',') ?? []) {
+    const [value, ...params] = part.trim().split(';');
+
+    if (value.trim() !== token) {
+      continue;
+    }
+
+    if (!params.length) {
+      return 1;
+    }
+
+    const match = /^q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/.exec(
+      params.join(';').trim(),
+    );
+
+    return match ? Number(match[1]) : 0;
+  }
+
+  return 0;
+}
+
+function acceptsDeflatedFeed(headers: FastifyRequest['headers']) {
+  const quality = explicitQuality(headers.accept, FEED_MEDIA_TYPE);
+
+  return (
+    quality > 0 &&
+    quality >= explicitQuality(headers.accept, 'application/json') &&
+    explicitQuality(headers['accept-encoding'], 'deflate') > 0
+  );
+}
+
+async function sendFeedResponse(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  result: FetchFeedDetails,
+) {
+  reply.header('Vary', 'Accept, Accept-Encoding');
+
+  if (result.requestStatus !== 'SUCCESS') {
+    return result;
+  }
+
+  const { hash, statusCode, content, readText } = result.response;
+
+  if (
+    content &&
+    hash &&
+    /^[0-9a-f]{40}$/.test(hash) &&
+    ((statusCode >= 200 && statusCode < 300) || statusCode === 304) &&
+    acceptsDeflatedFeed(request.headers)
+  ) {
+    return reply
+      .type(FEED_MEDIA_TYPE)
+      .header('Cache-Control', 'no-transform')
+      .header('X-Feed-Hash', hash)
+      .header('X-Feed-Status', statusCode)
+      .send(Buffer.from(content, 'base64'));
+  }
+
+  return {
+    requestStatus: result.requestStatus,
+    response: { hash, statusCode, body: (await readText()) ?? '' },
+  };
+}
+
 // Keeps a classification batch (backend scopes: all feed URLs of a user or
 // workspace) within one cheap request.
 const MAX_CLASSIFY_URLS = 500;
-
 const classifyUrlsInputSchema = z.object({
   urls: z.array(z.string().min(1)).min(1).max(MAX_CLASSIFY_URLS),
 });
@@ -333,7 +401,11 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
         return reply.code(400).send(response);
       }
 
-      return fetchFeedFlow.fetchFeed(parsedBody.data);
+      return sendFeedResponse(
+        request,
+        reply,
+        await fetchFeedFlow.fetchFeed(parsedBody.data),
+      );
     },
   );
   app.post(
@@ -350,7 +422,11 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
         });
       }
 
-      return fetchFeedFlow.fetchExternalContent(parsed.data);
+      return sendFeedResponse(
+        request,
+        reply,
+        await fetchFeedFlow.fetchExternalContent(parsed.data),
+      );
     },
   );
 
@@ -381,7 +457,11 @@ export function createApp(deps: HttpAppDeps): FastifyInstance {
         return reply.code(400).send(response);
       }
 
-      return fetchFeedFlow.fetchFeedDeliveryPreview(parsedBody.data);
+      return sendFeedResponse(
+        request,
+        reply,
+        await fetchFeedFlow.fetchFeedDeliveryPreview(parsedBody.data),
+      );
     },
   );
   app.post(

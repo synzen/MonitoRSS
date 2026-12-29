@@ -1,3 +1,5 @@
+import { promisify } from "node:util";
+import { inflate } from "node:zlib";
 import type { RequestBudget } from "@monitorss/contracts";
 import pRetry from "p-retry";
 import {
@@ -18,6 +20,8 @@ import {
   type FetchFeedResult,
 } from "./types";
 
+const inflateFeed = promisify(inflate);
+const FEED_MEDIA_TYPE = "application/vnd.monitorss.feed.deflate";
 const API_KEY = process.env.USER_FEEDS_FEED_REQUESTS_API_KEY || "";
 
 interface FeedFetchContext {
@@ -71,38 +75,47 @@ export async function fetchFeed(
   url: string,
   options: FeedFetchOptions,
 ): Promise<FetchFeedResult> {
-  return fetchFeedFromEndpoint(
-    url,
-    options,
-    options.serviceHost.replace(/\/$/, ""),
-  );
+  return fetchFeedFromEndpoint(url, options, "");
 }
 
 export async function fetchExternalPage(
   url: string,
   options: FeedFetchOptions,
 ): Promise<FetchFeedResult> {
-  const endpoint = `${options.serviceHost.replace(/\/$/, "")}/external-content`;
-  return fetchFeedFromEndpoint(url, options, endpoint);
+  return fetchFeedFromEndpoint(url, options, "/external-content");
 }
 
-async function fetchFeedFromEndpoint(
+function fetchFeedFromEndpoint(
   url: string,
   options: FeedFetchOptions,
-  endpoint: string,
+  path: "" | "/external-content",
 ): Promise<FetchFeedResult> {
-  let response: Response;
+  const requestBody = {
+    url,
+    executeFetchIfNotExists: options?.executeFetchIfNotInCache ?? false,
+    executeFetch: options?.executeFetch ?? false,
+    executeFetchIfStale: options?.executeFetchIfStale ?? false,
+    stalenessThresholdSeconds: options?.stalenessThresholdSeconds,
+    hashToCompare: options?.hashToCompare || undefined,
+    ...getFetchContext(options),
+  };
+  return postFeedRequest(
+    options.serviceHost,
+    path,
+    requestBody,
+    options.retries,
+  );
+}
 
+async function postFeedRequest(
+  serviceHost: string,
+  path: "" | "/external-content" | "/delivery-preview",
+  requestBody: object,
+  retries = 2,
+): Promise<FetchFeedResult> {
+  const endpoint = serviceHost.replace(/\/$/, "") + path;
+  let response: Response;
   try {
-    const requestBody = {
-      url,
-      executeFetchIfNotExists: options?.executeFetchIfNotInCache ?? false,
-      executeFetch: options?.executeFetch ?? false,
-      executeFetchIfStale: options?.executeFetchIfStale ?? false,
-      stalenessThresholdSeconds: options?.stalenessThresholdSeconds,
-      hashToCompare: options?.hashToCompare || undefined,
-      ...getFetchContext(options),
-    };
     response = await pRetry(
       async () =>
         fetch(endpoint, {
@@ -110,12 +123,13 @@ async function fetchFeedFromEndpoint(
           body: JSON.stringify(requestBody),
           headers: {
             "content-type": "application/json",
-            accept: "application/json",
+            accept: FEED_MEDIA_TYPE + ", application/json;q=0.9",
+            "accept-encoding": "gzip, deflate",
             "api-key": API_KEY,
           },
         } as RequestInit),
       {
-        retries: options?.retries ?? 2,
+        retries,
         randomize: true,
       },
     );
@@ -125,10 +139,55 @@ async function fetchFeedFromEndpoint(
     );
   }
 
+  if (
+    response.status === 200 &&
+    response.headers
+      .get("content-type")
+      ?.split(";")[0]
+      ?.trim()
+      .toLowerCase() === FEED_MEDIA_TYPE
+  ) {
+    return readCompressedFeed(response);
+  }
+
   return handleFetchResponse({
     statusCode: response.status,
     json: response.json.bind(response),
   });
+}
+
+async function readCompressedFeed(
+  response: Response,
+): Promise<FetchFeedResult> {
+  const hash = response.headers.get("x-feed-hash");
+  const status = response.headers.get("x-feed-status");
+
+  if (
+    !hash ||
+    !/^[0-9a-f]{40}$/.test(hash) ||
+    !status ||
+    !/^(?:2\d\d|304)$/.test(status) ||
+    !response.body
+  ) {
+    await response.body?.cancel();
+    throw new FeedRequestInternalException("Invalid stored feed metadata");
+  }
+
+  // Fetch's automatic HTTP deflate decoder accepts truncated streams. Verify
+  // the zlib trailer before the parser can use the feed or advance its hash.
+  try {
+    const body = await inflateFeed(await response.bytes(), {
+      chunkSize: 128 * 1024,
+    });
+
+    return {
+      requestStatus: FeedResponseRequestStatus.Success,
+      body: body.toString("utf8"),
+      bodyHash: hash,
+    };
+  } catch {
+    throw new FeedRequestInternalException("Invalid compressed feed body");
+  }
 }
 
 async function handleFetchResponse({
@@ -224,48 +283,15 @@ export async function fetchFeedForDeliveryPreview(
   url: string,
   options: FeedFetchOptions,
 ): Promise<FetchFeedResult> {
-  const serviceHost = options.serviceHost;
-  let response: Response;
+  const { lookupDetails, ...context } = getFetchContext(options);
+  const requestBody = {
+    url,
+    lookupKey: lookupDetails?.key,
+    headers: lookupDetails?.headers,
+    stalenessThresholdSeconds: options.stalenessThresholdSeconds,
+    hashToCompare: options.hashToCompare,
+    ...context,
+  };
 
-  try {
-    const { lookupDetails, ...context } = getFetchContext(options);
-    const requestBody = {
-      url,
-      lookupKey: lookupDetails?.key,
-      headers: lookupDetails?.headers,
-      stalenessThresholdSeconds: options.stalenessThresholdSeconds,
-      hashToCompare: options.hashToCompare,
-      ...context,
-    };
-
-    const endpointUrl = serviceHost.endsWith("/")
-      ? `${serviceHost}delivery-preview`
-      : `${serviceHost}/delivery-preview`;
-
-    response = await pRetry(
-      async () =>
-        fetch(endpointUrl, {
-          method: "POST",
-          body: JSON.stringify(requestBody),
-          headers: {
-            "content-type": "application/json",
-            accept: "application/json",
-            "api-key": API_KEY,
-          },
-        } as RequestInit),
-      {
-        retries: 2,
-        randomize: true,
-      },
-    );
-  } catch (err) {
-    throw new FeedRequestNetworkException(
-      `Failed to execute request to feed requests API: ${getErrorDetails(err)}`,
-    );
-  }
-
-  return handleFetchResponse({
-    statusCode: response.status,
-    json: response.json.bind(response),
-  });
+  return postFeedRequest(options.serviceHost, "/delivery-preview", requestBody);
 }

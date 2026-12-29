@@ -33,7 +33,7 @@ describe('external content cache', () => {
         };
         stored.set(options.lookupDetails.key, {
           request,
-          decodedResponseText: 'public content',
+          readText: async () => 'public content',
         });
 
         return { request, responseText: 'public content' };
@@ -41,7 +41,9 @@ describe('external content cache', () => {
     };
     const flow = createFetchFeedFlow({
       feedFetcher: feedFetcher as never,
-      partitionedRequestsStore: { flushInserts: async () => {} } as never,
+      partitionedRequestsStore: {
+        flushInserts: async () => new Map(),
+      } as never,
       cacheNamespaceSecret: 'test-secret',
     });
     const input = fetchFeedInputSchema.parse({
@@ -53,16 +55,15 @@ describe('external content cache', () => {
         response: { statusCode: 200 },
         createdAt: new Date(),
       },
-      decodedResponseText: 'old content',
+      readText: async () => 'old content',
     });
-    assert.equal(
-      (await flow.fetchExternalContent(input)).response?.body,
-      'public content',
-    );
-    assert.equal(
-      (await flow.fetchExternalContent(input)).response?.body,
-      'public content',
-    );
+
+    for (let i = 0; i < 2; i++) {
+      const result = await flow.fetchExternalContent(input);
+      assert.equal(result.requestStatus, 'SUCCESS');
+      assert.equal(await result.response.readText(), 'public content');
+    }
+
     assert.equal(fetches, 1);
   });
 });

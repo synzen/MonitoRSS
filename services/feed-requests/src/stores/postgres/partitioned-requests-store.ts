@@ -47,7 +47,9 @@ export interface PartitionedRequestsStore {
     lookupKey: string,
     timeframeSeconds: number,
   ): Promise<boolean>;
-  flushInserts(inserts: PartitionedRequestInsert[]): Promise<void>;
+  flushInserts(
+    inserts: PartitionedRequestInsert[],
+  ): Promise<ReadonlyMap<string, string>>;
   getLatestNextRetryDate(lookupKey: string, since?: Date): Promise<Date | null>;
   getLatestRequestWithOkStatus(
     lookupKey: string,
@@ -129,7 +131,7 @@ export function createPartitionedRequestsStore(
 
     async flushInserts(inserts) {
       if (inserts.length === 0) {
-        return;
+        return new Map<string, string>();
       }
 
       const stringifyJson = (json?: object | null) =>
@@ -151,7 +153,8 @@ export function createPartitionedRequestsStore(
       });
 
       const flushInsertBatch = async (batch: PartitionedRequestInsert[]) => {
-        await withTransaction(pool, async (txExec) => {
+        return withTransaction(pool, async (txExec) => {
+          const contentHashesByRequestId = new Map<string, string>();
           const query = async (sql: string, params?: unknown[]) =>
             txExec(toPgPlaceholders(sql), params);
 
@@ -187,6 +190,8 @@ export function createPartitionedRequestsStore(
                 .copy()
                 .update(responseInsert.response.body.contents)
                 .digest('hex');
+
+              contentHashesByRequestId.set(responseInsert.id, contentHash);
 
               // does this content already exist in the db?
               const results = await query(
@@ -255,14 +260,14 @@ export function createPartitionedRequestsStore(
               ],
             );
           }
+
+          return contentHashesByRequestId;
         });
       };
 
       for (let attempt = 1; ; ++attempt) {
         try {
-          await flushInsertBatch(orderedInserts);
-
-          return;
+          return await flushInsertBatch(orderedInserts);
         } catch (err) {
           if (!isDeadlockError(err) || attempt >= FLUSH_MAX_ATTEMPTS) {
             throw err;

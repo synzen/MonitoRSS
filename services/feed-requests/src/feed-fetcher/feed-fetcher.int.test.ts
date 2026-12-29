@@ -98,7 +98,7 @@ describe('FeedFetcherService (Integration)', () => {
       assert.partialDeepStrictEqual(latestRequest?.request.response, {
         statusCode: 200,
       });
-      assert.strictEqual(latestRequest?.decodedResponseText, 'feed contents');
+      assert.strictEqual(await latestRequest?.readText(), 'feed contents');
     });
   });
 });

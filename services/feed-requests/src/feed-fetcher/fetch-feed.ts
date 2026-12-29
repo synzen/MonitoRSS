@@ -24,8 +24,12 @@ const isStaleSince = (createdAt: Date, thresholdSeconds: number) =>
  */
 function mapStatusToResponse(
   status: RequestStatus,
-  response: { textHash?: string | null; statusCode: number } | null,
-  body: string,
+  response: {
+    textHash?: string | null;
+    statusCode: number;
+    content?: string | null;
+  } | null,
+  readText: () => Promise<string | null | undefined>,
 ): FetchFeedDetails {
   if (status === RequestStatus.INVALID_SSL_CERTIFICATE) {
     return { requestStatus: 'INVALID_SSL_CERTIFICATE' as const };
@@ -48,7 +52,8 @@ function mapStatusToResponse(
       requestStatus: 'SUCCESS' as const,
       response: {
         hash: response.textHash,
-        body,
+        content: response.content,
+        readText,
         statusCode: response.statusCode,
       },
     };
@@ -102,11 +107,24 @@ async function fetchAndFlush(
   url: string,
   options?: Parameters<FeedFetcherService['fetchAndSaveResponse']>[1],
 ) {
-  const result = await deps.feedFetcher.fetchAndSaveResponse(url, options);
+  const { request, responseText } = await deps.feedFetcher.fetchAndSaveResponse(
+    url,
+    options,
+  );
+  const hashes = await deps.partitionedRequestsStore.flushInserts([request]);
+  const { status, response } = request;
 
-  await deps.partitionedRequestsStore.flushInserts([result.request]);
-
-  return result;
+  return {
+    request: {
+      status,
+      response: response && {
+        statusCode: response.statusCode,
+        textHash: hashes.get(request.id) ?? null,
+        content: response.body?.contents,
+      },
+    },
+    readText: async () => responseText,
+  };
 }
 
 export interface FetchFeedFlow {
@@ -262,18 +280,7 @@ export function createFetchFeedFlow({
         : null;
     };
 
-    let latestRequest: {
-      request: {
-        response: {
-          textHash?: string | null;
-          statusCode: number;
-          redisCacheKey?: string | null;
-        } | null;
-        status: RequestStatus;
-        createdAt: Date;
-      };
-      decodedResponseText?: string | null;
-    } | null = await getLatestRequest();
+    let latestRequest = await getLatestRequest();
 
     const stalenessThresholdSeconds =
       data.stalenessThresholdSeconds ?? DEFAULT_STALENESS_THRESHOLD_SECONDS;
@@ -320,37 +327,24 @@ export function createFetchFeedFlow({
       }
     }
 
-    // Only fetch fresh if there's no non-304 request
-    // (meaning either all requests are 304, or there are no requests at all)
-    if (!latestRequest) {
-      const savedData = await fetchBudgeted(
+    const { request, readText } =
+      latestRequest ??
+      (await fetchBudgeted(
         data.url,
         data.requestBudget,
         buildFetchAndSaveOptions(data, undefined, purpose),
-      );
+      ));
+    const { status, response } = request;
 
-      latestRequest = {
-        request: { ...savedData.request },
-        decodedResponseText: savedData.responseText,
-      };
-    }
-
-    // Check for hash match before mapping status
     if (
+      status === RequestStatus.OK &&
       data.hashToCompare &&
-      latestRequest.request.response?.textHash &&
-      data.hashToCompare === latestRequest.request.response?.textHash
+      data.hashToCompare === response?.textHash
     ) {
-      return {
-        requestStatus: 'MATCHED_HASH' as const,
-      };
+      return { requestStatus: 'MATCHED_HASH' };
     }
 
-    return mapStatusToResponse(
-      latestRequest.request.status,
-      latestRequest.request.response,
-      latestRequest.decodedResponseText ?? '',
-    );
+    return mapStatusToResponse(status, response, readText);
   }
 
   async function fetchFeedDeliveryPreview(
@@ -412,11 +406,10 @@ export function createFetchFeedFlow({
       return { requestStatus: 'FETCH_ERROR' as const };
     }
 
-    // Check for hash match before mapping status
     if (
+      latestRequest.status === RequestStatus.OK &&
       data.hashToCompare &&
-      latestRequest.response?.textHash &&
-      data.hashToCompare === latestRequest.response.textHash
+      data.hashToCompare === latestRequest.response?.textHash
     ) {
       return { requestStatus: 'MATCHED_HASH' as const };
     }
@@ -445,14 +438,10 @@ export function createFetchFeedFlow({
       }
     }
 
-    const decodedBody = await feedFetcher.decodeResponseContent(
-      latestRequest.response?.content,
-    );
+    const { status, response } = latestRequest;
 
-    return mapStatusToResponse(
-      latestRequest.status,
-      latestRequest.response,
-      decodedBody,
+    return mapStatusToResponse(status, response, () =>
+      feedFetcher.decodeResponseContent(response?.content),
     );
   }
 

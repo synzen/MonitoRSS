@@ -25,7 +25,7 @@ function createMockRequest(
       createdAt,
       response: statusCode ? { statusCode, textHash: null } : null,
     },
-    decodedResponseText: '',
+    readText: async () => '',
   };
 }
 
@@ -92,14 +92,16 @@ function createMockStoredRequest(
 
 function createMockDeps() {
   const feedFetcher = {
-    canReuseCachedResponse: mock.fn(() => true),
+    canReuseCachedResponse: mock.fn<
+      HttpAppDeps['feedFetcher']['canReuseCachedResponse']
+    >(() => true),
     fetchAndSaveResponse: mock.fn<any>(),
     getLatestRequest: mock.fn<any>(),
     getLatestRequestNon304: mock.fn<any>(),
     decodeResponseContent: mock.fn<any>(async () => ''),
   };
   const partitionedRequestsStore = {
-    flushInserts: mock.fn<any>(async () => undefined),
+    flushInserts: mock.fn<any>(async () => new Map()),
     getLatestRequestAnyStatus: mock.fn<any>(async () => null),
     getLatestRequestWithResponseBody: mock.fn<any>(async () => null),
     getRequests: mock.fn<any>(async () => []),
@@ -565,7 +567,7 @@ describe('HTTP app', () => {
           createdAt: new Date(),
           response: { statusCode: 200 },
         },
-        decodedResponseText: 'cached',
+        readText: async () => 'cached',
       }));
       const res = await app.inject({
         method: 'POST',
@@ -651,6 +653,7 @@ describe('HTTP app', () => {
         ) => {
           await options.beforePlatformFetch();
           await new Promise((resolve) => setTimeout(resolve, 25));
+
           return { request: record, responseText: 'feed' };
         },
       );
@@ -935,6 +938,53 @@ describe('HTTP app', () => {
       assert.strictEqual(res.json().requestStatus, 'SUCCESS');
     });
 
+    it('does not inflate eligible stored bodies and keeps missing metadata on JSON', async () => {
+      const readText = mock.fn(async () => 'feed contents');
+      const response = {
+        statusCode: 200,
+        textHash: 'a'.repeat(40),
+        content: 'eJxLS01NUUjOzytJzSspBgAiiAUj',
+      };
+      mocks.feedFetcher.getLatestRequest.mock.mockImplementation(async () => ({
+        request: { status: RequestStatus.OK, createdAt: new Date(), response },
+        readText,
+      }));
+      const request = (path = '') =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/feed-requests' + path,
+          headers: {
+            'api-key': API_KEY,
+            accept: 'application/vnd.monitorss.feed.deflate',
+            'accept-encoding': 'deflate',
+          },
+          payload: { url },
+        });
+
+      for (const path of ['', '/external-content']) {
+        const compressed = await request(path);
+        assert.strictEqual(
+          compressed.rawPayload.toString('base64'),
+          response.content,
+        );
+        assert.strictEqual(
+          compressed.headers['x-feed-hash'],
+          response.textHash,
+        );
+      }
+
+      assert.equal(
+        mocks.feedFetcher.canReuseCachedResponse.mock.calls[1].arguments[1],
+        'external',
+      );
+      assert.strictEqual(readText.mock.callCount(), 0);
+
+      response.textHash = '';
+      const legacy = await request();
+      assert.strictEqual(legacy.json().response.body, 'feed contents');
+      assert.strictEqual(readText.mock.callCount(), 1);
+    });
+
     it('returns MATCHED_HASH when the hash matches', async () => {
       mocks.feedFetcher.getLatestRequest.mock.mockImplementation(async () => ({
         request: {
@@ -942,7 +992,7 @@ describe('HTTP app', () => {
           createdAt: new Date(),
           response: { statusCode: 200, textHash: 'abc123' },
         },
-        decodedResponseText: 'contents',
+        readText: async () => 'contents',
       }));
 
       const res = await app.inject({
@@ -965,7 +1015,7 @@ describe('HTTP app', () => {
           createdAt: new Date(),
           response: { statusCode: 200, textHash: 'abc123' },
         },
-        decodedResponseText: 'feed contents',
+        readText: async () => 'feed contents',
       }));
 
       const res = await app.inject({

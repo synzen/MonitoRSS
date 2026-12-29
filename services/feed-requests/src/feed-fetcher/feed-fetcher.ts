@@ -169,7 +169,7 @@ export interface FeedFetcherService {
     hashToCompare?: string;
   }): Promise<{
     request: Request;
-    decodedResponseText: string | null | undefined;
+    readText(): Promise<string | null>;
   } | null>;
   getLatestRequestNon304(params: {
     url: string;
@@ -177,7 +177,7 @@ export interface FeedFetcherService {
     hashToCompare?: string;
   }): Promise<{
     request: Request;
-    decodedResponseText: string | null | undefined;
+    readText(): Promise<string | null>;
   } | null>;
   decodeResponseContent(
     compressedContent: string | null | undefined,
@@ -312,13 +312,7 @@ export function createFeedFetcherService({
         return null;
       }
 
-      const decodedResponseText = await decodeStoredResponseText(request);
-
-      if (decodedResponseText === null) {
-        return { request, decodedResponseText: '' };
-      }
-
-      return { request, decodedResponseText };
+      return { request, readText: () => decodeStoredResponseText(request) };
     },
 
     async getLatestRequestNon304({ url, lookupKey, hashToCompare }) {
@@ -331,13 +325,7 @@ export function createFeedFetcherService({
         return null;
       }
 
-      const decodedResponseText = await decodeStoredResponseText(request);
-
-      if (decodedResponseText === null) {
-        return { request, decodedResponseText: '' };
-      }
-
-      return { request, decodedResponseText };
+      return { request, readText: () => decodeStoredResponseText(request) };
     },
 
     /**

@@ -103,23 +103,28 @@ export const getFeedRequestsQuerySchema = z.object({
   beforeDate: optionalString('beforeDate'),
 });
 
-export type FetchFeedDetails = {
-  requestStatus:
-    | 'INTERNAL_ERROR'
-    | 'BAD_STATUS_CODE'
-    | 'SUCCESS'
-    | 'FETCH_ERROR'
-    | 'PARSE_ERROR'
-    | 'FETCH_TIMEOUT'
-    | 'REFUSED_LARGE_FEED'
-    | 'MATCHED_HASH'
-    | 'INVALID_SSL_CERTIFICATE';
-  response?: {
-    hash?: string | null;
-    statusCode: number;
-    body?: string;
-  };
-};
+export type FetchFeedDetails =
+  | {
+      requestStatus: 'SUCCESS';
+      response: {
+        hash?: string | null;
+        statusCode: number;
+        content?: string | null;
+        readText: () => Promise<string | null | undefined>;
+      };
+    }
+  | {
+      requestStatus:
+        | 'INTERNAL_ERROR'
+        | 'BAD_STATUS_CODE'
+        | 'FETCH_ERROR'
+        | 'PARSE_ERROR'
+        | 'FETCH_TIMEOUT'
+        | 'REFUSED_LARGE_FEED'
+        | 'MATCHED_HASH'
+        | 'INVALID_SSL_CERTIFICATE';
+      response?: { statusCode: number };
+    };
 
 export type FetchFeedInput = z.infer<typeof fetchFeedInputSchema>;
 export type FetchFeedDeliveryPreviewInput = z.infer<

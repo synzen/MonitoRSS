@@ -172,7 +172,188 @@ describe('HTTP app (Integration)', () => {
     });
   });
 
+  const compressed = 'application/vnd.monitorss.feed.deflate';
+  const headers = {
+    'api-key': API_KEY,
+    accept: compressed + ', application/json;q=0.9',
+    'accept-encoding': 'gzip, deflate',
+  };
+
   describe('POST /v1/feed-requests', () => {
+    for (const path of [
+      '/v1/feed-requests',
+      '/v1/feed-requests/external-content',
+    ]) {
+      it(`returns the stored hash on the first and subsequent reads of ${path}`, async (t) => {
+        const fetch = t.mock.method(
+          feedFetcher,
+          'fetchFeedResponse',
+          async () => new Response('feed contents'),
+        );
+        const lookup = t.mock.method(store, 'getLatestRequestWithResponseBody');
+        const request = {
+          method: 'POST' as const,
+          url: path,
+          headers,
+          payload: { url },
+        };
+
+        const first = await app.inject(request);
+        assert.strictEqual(first.statusCode, 200);
+        assert.strictEqual(first.headers['x-feed-hash'], SEEDED_CONTENTS_SHA1);
+        assert.strictEqual(
+          first.rawPayload.toString('base64'),
+          SEEDED_CONTENTS,
+        );
+        assert.strictEqual(lookup.mock.callCount(), 1);
+
+        const cached = await app.inject(request);
+        assert.strictEqual(
+          cached.headers['x-feed-hash'],
+          first.headers['x-feed-hash'],
+        );
+        assert.deepStrictEqual(cached.rawPayload, first.rawPayload);
+        const unchanged = await app.inject({
+          ...request,
+          payload: { url, hashToCompare: SEEDED_CONTENTS_SHA1 },
+        });
+        assert.deepStrictEqual(unchanged.json(), {
+          requestStatus: 'MATCHED_HASH',
+        });
+        assert.strictEqual(fetch.mock.callCount(), 1);
+      });
+    }
+
+    it('includes the same committed hash in a first-fetch JSON response', async (t) => {
+      t.mock.method(
+        feedFetcher,
+        'fetchFeedResponse',
+        async () => new Response('feed contents'),
+      );
+      const first = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers: { 'api-key': API_KEY },
+        payload: { url },
+      });
+      assert.deepStrictEqual(first.json().response, {
+        statusCode: 200,
+        body: 'feed contents',
+        hash: SEEDED_CONTENTS_SHA1,
+      });
+    });
+
+    it('matches only successful bodies on a cache miss', async (t) => {
+      t.mock.method(
+        feedFetcher,
+        'fetchFeedResponse',
+        async (target: string) =>
+          new Response('feed contents', { status: target === url ? 200 : 503 }),
+      );
+      const check = (target: string) =>
+        app.inject({
+          method: 'POST',
+          url: '/v1/feed-requests',
+          headers,
+          payload: { url: target, hashToCompare: SEEDED_CONTENTS_SHA1 },
+        });
+      assert.deepStrictEqual((await check(url)).json(), {
+        requestStatus: 'MATCHED_HASH',
+      });
+
+      for (let i = 0; i < 2; i++) {
+        assert.deepStrictEqual((await check(url + '?failed')).json(), {
+          requestStatus: 'BAD_STATUS_CODE',
+          response: { statusCode: 503 },
+        });
+      }
+    });
+
+    it('does not return a hash or a body when the write fails', async (t) => {
+      t.mock.method(
+        feedFetcher,
+        'fetchFeedResponse',
+        async () => new Response('feed contents'),
+      );
+      t.mock.method(store, 'flushInserts', async () => {
+        throw new Error('write failed');
+      });
+      const result = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests',
+        headers,
+        payload: { url },
+      });
+      assert.strictEqual(result.statusCode, 500);
+      assert.strictEqual(result.headers['x-feed-hash'], undefined);
+      assert.strictEqual(result.json().response?.body, undefined);
+    });
+
+    it('passes through the stored bytes and hash only for changed feeds', async () => {
+      await store.flushInserts([
+        buildInsert({
+          response: buildStoredResponse(SEEDED_CONTENTS, 'compressed-body'),
+        }),
+      ]);
+
+      const request = {
+        method: 'POST' as const,
+        url: '/v1/feed-requests',
+        headers,
+      };
+
+      for (const hashToCompare of [undefined, '0'.repeat(40)]) {
+        const result = await app.inject({
+          ...request,
+          payload: { url, hashToCompare },
+        });
+
+        assert.strictEqual(result.statusCode, 200);
+        assert.strictEqual(result.headers['content-type'], compressed);
+        assert.strictEqual(result.headers['content-encoding'], undefined);
+        assert.strictEqual(result.headers['x-feed-hash'], SEEDED_CONTENTS_SHA1);
+        assert.strictEqual(result.headers['x-feed-status'], '200');
+        assert.strictEqual(
+          result.rawPayload.toString('base64'),
+          SEEDED_CONTENTS,
+        );
+      }
+
+      const matched = await app.inject({
+        ...request,
+        payload: { url, hashToCompare: SEEDED_CONTENTS_SHA1 },
+      });
+      assert.deepStrictEqual(matched.json(), { requestStatus: 'MATCHED_HASH' });
+      assert.strictEqual(matched.headers['x-feed-hash'], undefined);
+    });
+
+    it('keeps JSON when the caller does not explicitly prefer compressed feeds', async () => {
+      await store.flushInserts([
+        buildInsert({
+          response: buildStoredResponse(SEEDED_CONTENTS, 'json-body'),
+        }),
+      ]);
+
+      for (const [accept, encoding] of [
+        ['*/*', 'deflate'],
+        ['application/json', 'deflate'],
+        [compressed + ';q=0, */*', 'deflate'],
+        [compressed + ';q=0.5, application/json', 'deflate'],
+        [compressed, 'gzip'],
+        [compressed, 'deflate;q=0, gzip'],
+      ]) {
+        const result = await app.inject({
+          method: 'POST',
+          url: '/v1/feed-requests',
+          headers: { 'api-key': API_KEY, accept, 'accept-encoding': encoding },
+          payload: { url },
+        });
+
+        assert.strictEqual(result.json().response.body, 'feed contents');
+        assert.strictEqual(result.headers['x-feed-hash'], undefined);
+      }
+    });
+
     it('returns the same hash match and full body responses for cached content', async () => {
       await store.flushInserts([
         buildInsert({
@@ -274,6 +455,19 @@ describe('HTTP app (Integration)', () => {
         }),
       ]);
 
+      const encoded = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests/delivery-preview',
+        headers,
+        payload: { url, lookupKey: 'lookup-key' },
+      });
+      assert.strictEqual(encoded.headers['content-type'], compressed);
+      assert.strictEqual(encoded.headers['x-feed-status'], '200');
+      assert.strictEqual(
+        encoded.rawPayload.toString('base64'),
+        SEEDED_CONTENTS,
+      );
+
       const res = await app.inject({
         method: 'POST',
         url: '/v1/feed-requests/delivery-preview',
@@ -329,6 +523,16 @@ describe('HTTP app (Integration)', () => {
           },
         }),
       ]);
+
+      const encoded = await app.inject({
+        method: 'POST',
+        url: '/v1/feed-requests/delivery-preview',
+        headers,
+        payload: { url, lookupKey: 'lookup-key-304' },
+      });
+      assert.strictEqual(encoded.headers['content-type'], compressed);
+      assert.strictEqual(encoded.headers['x-feed-status'], '304');
+      assert.strictEqual(encoded.rawPayload.toString('base64'), previousBody);
 
       const res = await app.inject({
         method: 'POST',

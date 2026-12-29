@@ -245,7 +245,7 @@ describe('createScheduledFetchProcessor', () => {
         },
       },
       partitionedRequestsStore: {
-        flushInserts: async () => {},
+        flushInserts: async () => new Map(),
         wasRequestedInPastSeconds: async () => false,
         getLatestRequestWithOkStatus: async () => null,
         getLatestAttempt: async () => null,

@@ -1,3 +1,5 @@
+import { promisify } from "node:util";
+import { inflate } from "node:zlib";
 import type { Config } from "../../config";
 import type { FeedRequestLookupDetails } from "../../shared/types/feed-request-lookup-details.type";
 import { UnexpectedApiResponseException } from "../../shared/exceptions/feed-fetcher.exceptions";
@@ -9,6 +11,47 @@ import {
   ResolveUrlsResponseSchema,
   DiscoveryHintsResponseSchema,
 } from "./schemas";
+
+const FEED_MEDIA_TYPE = "application/vnd.monitorss.feed.deflate";
+const inflateFeed = promisify(inflate);
+
+async function readFeedResponse(response: Response) {
+  if (
+    response.status !== 200 ||
+    response.headers
+      .get("content-type")
+      ?.split(";")[0]
+      ?.trim()
+      .toLowerCase() !== FEED_MEDIA_TYPE
+  ) {
+    return response.json();
+  }
+
+  const status = response.headers.get("x-feed-status");
+  const hash = response.headers.get("x-feed-hash");
+  if (
+    !status ||
+    !/^(?:2\d\d|304)$/.test(status) ||
+    !hash ||
+    !/^[0-9a-f]{40}$/.test(hash) ||
+    !response.body
+  ) {
+    await response.body?.cancel();
+    throw new UnexpectedApiResponseException("Invalid stored feed metadata");
+  }
+
+  try {
+    const body = await inflateFeed(await response.bytes(), {
+      chunkSize: 128 * 1024,
+    });
+    return {
+      requestStatus: "SUCCESS",
+      response: { statusCode: Number(status), body: body.toString("utf8") },
+    };
+  } catch {
+    throw new UnexpectedApiResponseException("Invalid compressed feed body");
+  }
+}
 
 // Matches the classify endpoint's per-request cap (MAX_CLASSIFY_URLS).
 const CLASSIFY_URLS_BATCH_SIZE = 500;
@@ -59,6 +102,8 @@ export class FeedFetcherApiService {
         }),
         headers: {
           "Content-Type": "application/json",
+          accept: FEED_MEDIA_TYPE + ", application/json;q=0.9",
+          "accept-encoding": "gzip, deflate",
           "api-key": this.apiKey,
         },
       });
@@ -69,7 +114,7 @@ export class FeedFetcherApiService {
         );
       }
 
-      const responseBody = await response.json();
+      const responseBody = await readFeedResponse(response);
 
       if (response.status === 429) {
         const body = responseBody as { retryAfterSeconds?: unknown };

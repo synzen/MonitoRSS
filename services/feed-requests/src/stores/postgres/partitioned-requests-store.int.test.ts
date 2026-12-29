@@ -101,8 +101,13 @@ describe('PartitionedRequestsStore (Integration)', () => {
         },
       });
 
-      await store.flushInserts([first]);
-      await store.flushInserts([second]);
+      const firstHashes = await store.flushInserts([first]);
+      const secondHashes = await store.flushInserts([second]);
+      const stored = await store.getLatestRequestWithResponseBody(url);
+
+      assert.ok(stored?.response?.textHash);
+      assert.strictEqual(firstHashes.get(first.id), stored.response.textHash);
+      assert.strictEqual(secondHashes.get(second.id), stored.response.textHash);
 
       // One shared body row, two request rows referencing it
       const bodyRows = await getTestPool().query(

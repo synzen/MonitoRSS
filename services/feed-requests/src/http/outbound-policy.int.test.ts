@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createServer } from 'node:http';
+import { createServer, type RequestListener } from 'node:http';
 import { it, type TestContext } from 'node:test';
 import { deflateSync } from 'node:zlib';
 import { createFeedFetcherService } from '../feed-fetcher/feed-fetcher';
@@ -24,7 +24,13 @@ function createTestApp(
   } = {},
 ) {
   const requests = options.requests ?? new Map<string, Request>();
-  const store = {
+  const store: Pick<
+    HttpAppDeps['partitionedRequestsStore'],
+    | 'flushInserts'
+    | 'getLatestRequestAnyStatus'
+    | 'getLatestRequestNon304'
+    | 'getLatestRequestWithResponseBody'
+  > = {
     async flushInserts(rows) {
       for (const row of rows) {
         requests.set(row.lookupKey ?? row.url, {
@@ -46,6 +52,8 @@ function createTestApp(
           },
         });
       }
+
+      return new Map<string, string>();
     },
     async getLatestRequestAnyStatus(key) {
       return requests.get(key) ?? null;
@@ -58,13 +66,7 @@ function createTestApp(
 
       return request?.response?.content ? request : null;
     },
-  } satisfies Pick<
-    HttpAppDeps['partitionedRequestsStore'],
-    | 'flushInserts'
-    | 'getLatestRequestAnyStatus'
-    | 'getLatestRequestNon304'
-    | 'getLatestRequestWithResponseBody'
-  >;
+  };
   const partitionedRequestsStore =
     store as HttpAppDeps['partitionedRequestsStore'];
   const feedFetcher = createFeedFetcherService({
@@ -92,10 +94,7 @@ function createTestApp(
   return { app, requests };
 }
 
-async function origin(
-  t: TestContext,
-  handler: Parameters<typeof createServer>[0],
-) {
+async function origin(t: TestContext, handler: RequestListener) {
   const server = createServer(handler);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

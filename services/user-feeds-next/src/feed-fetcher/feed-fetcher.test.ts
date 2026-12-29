@@ -1,8 +1,17 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert";
-import { fetchExternalPage, fetchFeed, fetchFeedForDeliveryPreview } from "./feed-fetcher";
+import { deflateSync } from "node:zlib";
+import {
+  fetchExternalPage,
+  fetchFeed,
+  fetchFeedForDeliveryPreview,
+} from "./feed-fetcher";
 import { FeedResponseRequestStatus } from "./types";
-import { FeedRequestServerStatusException, RequestBudgetExceededException } from "./exceptions";
+import {
+  FeedRequestInternalException,
+  FeedRequestServerStatusException,
+  RequestBudgetExceededException,
+} from "./exceptions";
 
 const serviceHost = "http://feed-requests:8000/v1/feed-requests";
 
@@ -16,7 +25,7 @@ describe("feed-fetcher request bodies", () => {
     capturedBody = undefined;
 
     globalThis.fetch = (async (
-      input: RequestInfo | URL,
+      input: Parameters<typeof fetch>[0],
       init?: RequestInit,
     ) => {
       capturedUrl = input.toString();
@@ -98,7 +107,7 @@ describe("feed-fetcher request bodies", () => {
         limits: [{ count: 3, windowSeconds: 60 }],
       };
       globalThis.fetch = (async (
-        _input: RequestInfo | URL,
+        _input: Parameters<typeof fetch>[0],
         init?: RequestInit,
       ) => {
         capturedBody = init?.body as string;
@@ -129,14 +138,94 @@ describe("feed-fetcher request bodies", () => {
     });
   }
 
+  const compressedType = "application/vnd.monitorss.feed.deflate";
+  const hash = "a".repeat(40);
+  const headers = {
+    "content-type": compressedType,
+    "x-feed-status": "200",
+    "x-feed-hash": hash,
+  };
+  const options = { serviceHost };
+  const url = "https://example.com/feed";
+
+  for (const fetchRequest of [
+    fetchFeed,
+    fetchFeedForDeliveryPreview,
+    fetchExternalPage,
+  ]) {
+    it(
+      fetchRequest.name +
+        " negotiates by default and preserves compressed text and hash",
+      async () => {
+        const text = "\uFEFF<rss>" + "a".repeat(65529) + "\u2603</rss>";
+        const status =
+          fetchRequest === fetchFeedForDeliveryPreview ? "304" : "200";
+        globalThis.fetch = async (_, init) => {
+          const sent = new Headers(init?.headers);
+          assert.ok(sent.get("accept")?.includes(compressedType));
+          assert.ok(sent.get("accept")?.includes("application/json"));
+          assert.ok(sent.get("accept-encoding")?.includes("deflate"));
+          return new Response(deflateSync(text), {
+            headers: { ...headers, "x-feed-status": status },
+          });
+        };
+        assert.deepStrictEqual(await fetchRequest(url, options), {
+          requestStatus: FeedResponseRequestStatus.Success,
+          body: text,
+          bodyHash: hash,
+        });
+      },
+    );
+
+    it(
+      fetchRequest.name + " reads legacy JSON on the first request",
+      async () => {
+        let calls = 0;
+        globalThis.fetch = async () => {
+          calls++;
+          return Response.json({
+            requestStatus: FeedResponseRequestStatus.Success,
+            response: { statusCode: 200, body: "<rss/>", hash },
+          });
+        };
+        assert.deepStrictEqual(await fetchRequest(url, options), {
+          requestStatus: FeedResponseRequestStatus.Success,
+          body: "<rss/>",
+          bodyHash: hash,
+        });
+        assert.equal(calls, 1);
+      },
+    );
+  }
+
+  it("rejects malformed metadata, corrupt and truncated compressed feeds", async () => {
+    const body = deflateSync("<rss/>");
+    for (const response of [
+      new Response(body, { headers: { ...headers, "x-feed-hash": "" } }),
+      new Response(body, { headers: { ...headers, "x-feed-status": "500" } }),
+      new Response("broken", { headers }),
+      new Response(body.subarray(0, -4), { headers }),
+    ]) {
+      globalThis.fetch = async () => response;
+      await assert.rejects(
+        fetchFeed(url, options),
+        FeedRequestInternalException,
+      );
+    }
+  });
+
   it("rejects missing feed-requests endpoints", async () => {
     const paths: string[] = [];
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
       paths.push(new URL(input.toString()).pathname);
       return new Response("{}", { status: 404 });
     }) as typeof fetch;
 
-    for (const fetchRequest of [fetchFeed, fetchFeedForDeliveryPreview, fetchExternalPage]) {
+    for (const fetchRequest of [
+      fetchFeed,
+      fetchFeedForDeliveryPreview,
+      fetchExternalPage,
+    ]) {
       await assert.rejects(
         fetchRequest("http://127.0.0.1/secret", { serviceHost }),
         FeedRequestServerStatusException,
