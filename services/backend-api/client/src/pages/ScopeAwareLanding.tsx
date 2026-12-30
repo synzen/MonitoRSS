@@ -8,8 +8,7 @@ import { useWorkspace } from "@/features/workspaces";
  * The "/" landing redirect. Restores the last-active scope recorded by
  * ScopeNavigationContainer: a valid, still-accessible workspace slug lands on that
  * workspace's feeds; anything else (no preference, unknown slug, or revoked
- * membership) silently falls back to personal feeds. Only this route consults the
- * preference — typed URLs and deep links are never rewritten.
+ * membership) silently falls back to personal feeds.
  */
 export const ScopeAwareLanding = () => {
   const { data: userMe, status: userStatus } = useUserMe();
@@ -33,5 +32,5 @@ export const ScopeAwareLanding = () => {
     }
   }
 
-  return <Navigate to={pages.userFeeds()} replace />;
+  return <Navigate to={pages.personalFeeds()} replace />;
 };

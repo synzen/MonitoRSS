@@ -9,10 +9,7 @@ import {
 } from "../../infra/error-handler";
 import { Types } from "mongoose";
 import type { IUserFeed } from "../../repositories/interfaces/user-feed.types";
-import {
-  getFeedBenefitsScope,
-  type FeedBenefitsScope,
-} from "../../services/supporters/feed-benefits-scope";
+import { getFeedBenefitsScope } from "../../services/supporters/feed-benefits-scope";
 import {
   UserFeedManagerStatus,
   UserFeedScheduleMode,
@@ -54,7 +51,6 @@ import {
 import { isAdminUser } from "../../shared/utils/admin";
 import { resolveRefreshRateLimits } from "../../services/user-feeds/refresh-rate-limits";
 import { resolvePremiumFeedIntervalSeconds } from "../../shared/utils/premium-feed-rates";
-import type { Config } from "../../config";
 import logger from "../../infra/logger";
 import type {
   GetUserFeedsInputFilters,
@@ -80,8 +76,7 @@ export async function createUserFeedHandler(
   request: FastifyRequest<{ Body: CreateUserFeedBody }>,
   reply: FastifyReply,
 ): Promise<void> {
-  const { userFeedsService, supportersService, curatedFeedRepository, config } =
-    request.container;
+  const { userFeedsService, curatedFeedRepository } = request.container;
   const { discordUserId, accessToken } = request;
   const { url, curatedFeedId, title, sourceFeedId, workspaceId } = request.body;
 
@@ -130,39 +125,31 @@ export async function createUserFeedHandler(
     },
   );
 
-  const formatted = await formatUserFeedResponse(
-    feed,
-    discordUserId,
-    supportersService,
-    config,
-  );
+  const formatted = await formatUserFeedResponse(feed, request);
 
   return reply.status(201).send({ result: formatted });
 }
 
-interface SupportersServiceForFormat {
-  defaultRefreshRateSeconds: number;
-  defaultSupporterRefreshRateSeconds: number;
-  areSupportersEnabled(): Promise<boolean | undefined>;
-  resolveFeedBenefits(scope: FeedBenefitsScope): Promise<{
-    refreshRateSeconds: number;
-    premiumFeedRefreshRateFloorSeconds?: number;
-  }>;
-}
+async function formatUserFeedResponse(feed: IUserFeed, request: FastifyRequest) {
+  const { discordUserId } = request;
+  const { supportersService, workspaceRepository, config } = request.container;
+  const workspace = feed.workspaceId
+    ? await workspaceRepository.findById(feed.workspaceId)
+    : null;
 
-export async function formatUserFeedResponse(
-  feed: IUserFeed,
-  discordUserId: string,
-  supportersService: SupportersServiceForFormat,
-  config: Pick<Config, "BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS">,
-) {
+  if (feed.workspaceId && !workspace) {
+    throw new NotFoundError(ApiErrorCode.USER_FEED_NOT_FOUND);
+  }
+
   const discordChannelConnections = feed.connections.discordChannels.map(
     (con) => formatDiscordChannelConnectionResponse(con),
   );
 
   const isOwner = feed.user.discordUserId === discordUserId;
   const feedBenefits = await supportersService.resolveFeedBenefits(
-    getFeedBenefitsScope(feed.workspaceId, feed.user.discordUserId),
+    workspace
+      ? { scope: "workspace", workspace }
+      : { scope: "personal", discordUserId: feed.user.discordUserId },
   );
   const supportersEnabled =
     (await supportersService.areSupportersEnabled()) === true;
@@ -206,6 +193,8 @@ export async function formatUserFeedResponse(
 
   return {
     id: feed.id,
+    workspaceId: feed.workspaceId ?? null,
+    workspaceSlug: workspace?.slug ?? null,
     isWorkspaceFeed: !!feed.workspaceId,
     sharedAccessDetails: userInvite
       ? {
@@ -428,7 +417,6 @@ export async function getUserFeedHandler(
   request: FastifyRequest<{ Params: GetUserFeedParams }>,
   reply: FastifyReply,
 ): Promise<void> {
-  const { supportersService, config } = request.container;
   const { discordUserId } = request;
   const { feedId } = request.params;
 
@@ -453,12 +441,7 @@ export async function getUserFeedHandler(
     );
   }
 
-  const formatted = await formatUserFeedResponse(
-    feed,
-    discordUserId,
-    supportersService,
-    config,
-  );
+  const formatted = await formatUserFeedResponse(feed, request);
 
   return reply.status(200).send({ result: formatted });
 }
@@ -470,13 +453,8 @@ export async function updateUserFeedHandler(
   }>,
   reply: FastifyReply,
 ): Promise<void> {
-  const {
-    userFeedsService,
-    supportersService,
-    config,
-    messageBrokerEventsService,
-    workspacesService,
-  } = request.container;
+  const { userFeedsService, messageBrokerEventsService, workspacesService } =
+    request.container;
   const { discordUserId } = request;
   const { feedId } = request.params;
 
@@ -580,12 +558,7 @@ export async function updateUserFeedHandler(
       );
   }
 
-  const formatted = await formatUserFeedResponse(
-    updated!,
-    discordUserId,
-    supportersService,
-    config,
-  );
+  const formatted = await formatUserFeedResponse(updated!, request);
 
   return reply.status(200).send({ result: formatted });
 }

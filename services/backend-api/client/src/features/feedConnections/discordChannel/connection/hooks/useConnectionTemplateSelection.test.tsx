@@ -62,6 +62,7 @@ describe("useConnectionTemplateSelection", () => {
           dateTimezone: "UTC",
         },
       } as ReturnType<typeof useUserFeed>["feed"],
+      isFetched: true,
       status: "success",
       error: null,
       refetch: vi.fn(),

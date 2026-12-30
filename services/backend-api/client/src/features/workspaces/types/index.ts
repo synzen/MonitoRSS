@@ -29,6 +29,13 @@ export const WorkspaceSchema = object({
   // omits it, so it is optional.
   maxFeeds: number().optional(),
   maxDailyArticles: number().optional(),
+  feedFeatures: object({
+    allowWebhooks: boolean().required(),
+    allowCustomPlaceholders: boolean().required(),
+    allowExternalProperties: boolean().required(),
+  })
+    .optional()
+    .default(undefined),
   // The workspace's Reddit connection (detail endpoint only). One member's personal
   // grant backs the whole workspace's Reddit feeds; connectedBy names that member.
   redditConnection: object({

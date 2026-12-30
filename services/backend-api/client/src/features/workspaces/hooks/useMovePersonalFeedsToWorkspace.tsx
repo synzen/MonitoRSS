@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import ApiAdapterError from "@/utils/ApiAdapterError";
+import { invalidateMovedFeeds } from "./invalidateMovedFeeds";
 import { ApiErrorCode } from "@/utils/getStandardErrorCodeMessage";
 import { movePersonalFeedsToWorkspace, type MovePersonalFeedsToWorkspaceOutput } from "../api";
 
@@ -12,9 +13,7 @@ export const useMovePersonalFeedsToWorkspace = () => {
     { workspaceSlug: string; feedIds: string[] }
   >({
     mutationFn: (input) => movePersonalFeedsToWorkspace(input),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["user-feeds"] });
-    },
+    onSuccess: (_, { feedIds }) => invalidateMovedFeeds(queryClient, feedIds),
     onError: async (error) => {
       await queryClient.invalidateQueries({ queryKey: ["user-feeds"] });
 

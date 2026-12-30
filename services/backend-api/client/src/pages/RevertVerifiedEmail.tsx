@@ -39,7 +39,7 @@ export const RevertVerifiedEmail = () => {
         description="The verified email has been restored and all sessions on the account were signed out. Sign in again to continue."
       >
         <Button asChild mt={4}>
-          <a href={pages.userFeeds()}>Go to MonitoRSS</a>
+          <a href={pages.personalFeeds()}>Go to MonitoRSS</a>
         </Button>
       </CenteredMessage>
     );

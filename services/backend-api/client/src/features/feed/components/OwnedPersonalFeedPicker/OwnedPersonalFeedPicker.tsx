@@ -555,6 +555,7 @@ export const OwnedPersonalFeedPicker = ({
           <Box pl="calc(var(--chakra-spacing-6) + var(--chakra-spacing-2))" mt={1}>
             <Link
               href={pages.userFeed(feed.id, {
+                scope: undefined,
                 tab: UserFeedTabSearchParam.Settings,
               })}
               target="_blank"

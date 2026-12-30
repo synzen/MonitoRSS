@@ -136,6 +136,8 @@ describe("workspace connection branding", () => {
               {
                 id: generateTestId(),
                 name: "Connection",
+                createdAt: new Date(),
+                updatedAt: new Date(),
                 details: {
                   webhook: {
                     id: webhookId,

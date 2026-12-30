@@ -97,6 +97,8 @@ test("moves personal feeds from an active empty team and refreshes both rendered
     timeout: 15_000,
   });
 
+  await page.getByRole("link", { name: feedTitles[0], exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add connection", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /switch workspace/i }).click();
   await page.getByRole("menuitem", { name: /create a workspace/i }).click();
   const workspaceName = `E2E Move Team ${stamp}`;
@@ -142,6 +144,12 @@ test("moves personal feeds from an active empty team and refreshes both rendered
       page.getByRole("link", { name: title, exact: true }),
     ).toBeVisible();
   }
+
+  await page.getByRole("link", { name: feedTitles[0], exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add connection", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: `Switch workspace, current: ${workspaceName}` }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: /switch workspace/i }).click();
   await page.getByRole("menuitemradio", { name: /personal/i }).click();

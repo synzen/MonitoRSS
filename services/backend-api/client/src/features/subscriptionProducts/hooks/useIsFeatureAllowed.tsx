@@ -1,5 +1,6 @@
-import { BlockableFeature } from "@/features/subscriptionProducts";
+import { useFeedScope } from "@/shared/feedScope";
 import { useDiscordUserMe, useUserMe } from "@/features/discordUser";
+import { BlockableFeature } from "../constants";
 
 interface Props {
   feature: BlockableFeature;
@@ -12,8 +13,19 @@ interface Returned {
 }
 
 export const useIsFeatureAllowed = ({ feature }: Props): Returned => {
+  const { workspaceId, feedFeatures } = useFeedScope();
   const { data, status, error } = useDiscordUserMe();
   const { data: userMeData, status: userMeStatus, error: userMeError } = useUserMe();
+
+  if (workspaceId) {
+    const permissions = {
+      [BlockableFeature.DiscordWebhooks]: feedFeatures?.allowWebhooks,
+      [BlockableFeature.CustomPlaceholders]: feedFeatures?.allowCustomPlaceholders,
+      [BlockableFeature.ArticleInjections]: feedFeatures?.allowExternalProperties,
+    };
+
+    return { loaded: !!feedFeatures, allowed: permissions[feature] === true };
+  }
 
   const isLoading = status === "pending" || userMeStatus === "pending";
   const isError = status === "error" || userMeStatus === "error";

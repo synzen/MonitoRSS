@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ChakraProvider } from "@chakra-ui/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { system } from "@/utils/theme";
 import { UrlValidationResult } from "./UrlValidationResult";
@@ -82,6 +82,8 @@ const defaultProps = {
   onRetryValidation: vi.fn(),
 };
 
+const CurrentPath = () => <span>{useLocation().pathname}</span>;
+
 const renderComponent = (
   props: Partial<React.ComponentProps<typeof UrlValidationResult>> = {},
   scope: FeedScope = {},
@@ -95,6 +97,7 @@ const renderComponent = (
     <QueryClientProvider client={queryClient}>
       <ChakraProvider value={system}>
         <MemoryRouter>
+          <CurrentPath />
           <PricingDialogContext.Provider value={{ onOpen: mockOpenPricing }}>
             <FeedScopeProvider value={scope}>
               <UrlValidationResult {...defaultProps} {...props} />
@@ -682,20 +685,24 @@ describe("UrlValidationResult", () => {
       });
     });
 
-    it('after successful add: "Added" indicator + "Go to feed settings" button visible', async () => {
+    it.each([
+      [{}, "/feeds/feed-123"],
+      [{ workspaceId: "w1", workspaceSlug: "news" }, "/workspaces/news/feeds/feed-123"],
+    ] as const)("opens the added feed settings in the same scope at %s", async (scope, path) => {
       mockMutateAsync.mockResolvedValue({ result: { id: "feed-123" } });
 
-      const { user } = renderComponent({
-        validationStatus: "success",
-        validationData: {
-          result: { feedTitle: "Test Feed" },
+      const { user } = renderComponent(
+        {
+          validationStatus: "success",
+          validationData: { result: { feedTitle: "Test Feed" } },
         },
-      });
+        scope,
+      );
 
       await user.click(screen.getByRole("button", { name: /add test feed feed/i }));
-
       expect(screen.getByText("Added")).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /go to feed settings/i })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /go to feed settings/i }));
+      expect(screen.getByText(path)).toBeVisible();
     });
 
     it("add failure: InlineErrorAlert below card, button stays enabled", async () => {

@@ -27,9 +27,9 @@ export const pages = {
     feedId: string;
     connectionType: FeedConnectionType;
     connectionId: string;
-    scope?: RouteScope;
+    scope: RouteScope | undefined;
   }) => `${pages.userFeedConnection(data)}/message-builder`,
-  addFeeds: (scope?: RouteScope) => `${scopePrefix(scope)}/add-feeds`,
+  addFeeds: (scope: RouteScope | undefined) => `${scopePrefix(scope)}/add-feeds`,
   userSettings: () => "/settings",
   workspaceSettings: (workspaceSlug: string) => `/workspaces/${workspaceSlug}/settings`,
   workspaceBilling: (workspaceSlug: string, opts?: { feeds?: number }) => {
@@ -41,18 +41,19 @@ export const pages = {
   // Landing for the "this wasn't me, revert" link in the verified-email-changed
   // email. The signed revert token is carried in the `token` query parameter.
   revertVerifiedEmail: () => "/email-verification/revert",
-  userFeeds: (scope?: RouteScope) => `${scopePrefix(scope)}/feeds`,
+  personalFeeds: () => pages.userFeeds(undefined),
+  userFeeds: (scope: RouteScope | undefined) => `${scopePrefix(scope)}/feeds`,
   notFound: () => "/not-found",
   testPaddle: () => "/test-paddle",
   userFeed: (
     feedId: string,
-    opts?: { tab?: UserFeedTabSearchParam; new?: boolean; scope?: RouteScope },
+    opts: { tab?: UserFeedTabSearchParam; new?: boolean; scope: RouteScope | undefined },
   ) => {
-    let str = `${scopePrefix(opts?.scope)}/feeds/${feedId}${opts?.tab ? opts.tab : ""}`;
+    let str = `${pages.userFeeds(opts.scope)}/${feedId}${opts.tab ?? ""}`;
 
-    if (opts?.tab && opts.new) {
+    if (opts.tab && opts.new) {
       str += "&new=true";
-    } else if (opts?.new) {
+    } else if (opts.new) {
       str += "?new=true";
     }
 
@@ -63,11 +64,11 @@ export const pages = {
       feedId: string;
       connectionType: FeedConnectionType;
       connectionId: string;
-      scope?: RouteScope;
+      scope: RouteScope | undefined;
     },
     opts?: { tab?: UserFeedConnectionTabSearchParam },
   ) =>
-    `${scopePrefix(data.scope)}/feeds/${data.feedId}${getConnectionPathByType(
+    `${pages.userFeed(data.feedId, data)}${getConnectionPathByType(
       data.connectionType,
     )}/${data.connectionId}${opts?.tab ? opts.tab : ""}`,
   loginReddit: () => "/api/v1/reddit/login",

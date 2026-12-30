@@ -29,6 +29,11 @@ interface WorkspaceDetailResult {
     id: string;
     maxFeeds: number;
     maxDailyArticles: number;
+    feedFeatures: {
+      allowWebhooks: boolean;
+      allowCustomPlaceholders: boolean;
+      allowExternalProperties: boolean;
+    };
     subscription: { productKey: string; status: string } | null;
   };
 }
@@ -198,6 +203,11 @@ describe(
 
       assert.strictEqual(detail.result.maxFeeds, 70);
       assert.strictEqual(detail.result.maxDailyArticles, 1000);
+      assert.deepStrictEqual(detail.result.feedFeatures, {
+        allowWebhooks: true,
+        allowCustomPlaceholders: true,
+        allowExternalProperties: true,
+      });
     });
 
     it("honors a Tier 2 add-on allowance", async () => {
@@ -245,6 +255,11 @@ describe(
       );
 
       assert.strictEqual(detail.result.maxFeeds, 0);
+      assert.deepStrictEqual(detail.result.feedFeatures, {
+        allowWebhooks: false,
+        allowCustomPlaceholders: false,
+        allowExternalProperties: false,
+      });
       assert.strictEqual(detail.result.subscription, null);
     });
 

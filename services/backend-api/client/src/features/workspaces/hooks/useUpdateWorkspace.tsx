@@ -11,7 +11,11 @@ export const useUpdateWorkspace = () => {
     UpdateWorkspaceInput
   >({
     mutationFn: (input) => updateWorkspace(input),
-    onSuccess: (_data, { workspaceSlug }) => {
+    onSuccess: ({ result }, { workspaceSlug }) => {
+      if (result.slug !== workspaceSlug) {
+        queryClient.resetQueries({ queryKey: ["user-feed"] });
+      }
+
       queryClient.invalidateQueries({ queryKey: ["workspaces"], exact: false });
       queryClient.invalidateQueries({ queryKey: ["workspace", { workspaceSlug }] });
     },
