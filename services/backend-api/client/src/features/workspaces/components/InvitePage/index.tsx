@@ -126,7 +126,7 @@ export const InvitePage = () => {
             nothing to accept. This invitation stays open for whoever it was sent to.
           </Text>
           <Box>
-            <Button onClick={() => navigate(pages.userFeeds())}>Go to your feeds</Button>
+            <Button onClick={() => navigate(pages.personalFeeds())}>Go to your feeds</Button>
           </Box>
         </Stack>
       </Box>
@@ -174,7 +174,7 @@ export const InvitePage = () => {
     try {
       await decline(invite.id);
       notifySuccess("Invitation declined.");
-      navigate(pages.userFeeds());
+      navigate(pages.personalFeeds());
     } catch (err) {
       setActionError({
         title: "Failed to decline the invitation",

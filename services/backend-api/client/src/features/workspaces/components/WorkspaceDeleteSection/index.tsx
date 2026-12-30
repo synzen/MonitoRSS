@@ -34,7 +34,7 @@ export const WorkspaceDeleteSection = () => {
     await deleteWorkspace(workspace.slug);
     // The feeds page reads this on mount and raises a persistent (dismissable)
     // alert there; a page-scoped alert raised here would unmount on navigate.
-    navigate(pages.userFeeds(), {
+    navigate(pages.personalFeeds(), {
       state: {
         alertTitle: "Workspace deleted",
         alertDescription: `${workspace.name} and all of its feeds have been deleted.`,

@@ -17,6 +17,8 @@ import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useUserFeeds } from "../../hooks/useUserFeeds";
 import { useUserFeedsInfinite } from "../../hooks/useUserFeedsInfinite";
+import { useFeedScope } from "../../contexts/FeedScopeContext";
+import { getAddFeedRestorePath } from "../../utils/getAddFeedRestorePath";
 import { parseSearchInputAsUrl } from "../../utils/normalizeUrlInput";
 import { pages } from "@/constants";
 import { DialogRoot, DialogContent, DialogBody, DialogCloseTrigger } from "@/components/ui/dialog";
@@ -41,6 +43,7 @@ function debounce(func: Function, delay: number) {
 }
 
 export const SearchFeedsModal = () => {
+  const { workspaceSlug } = useFeedScope();
   const { data: feedCountData } = useUserFeeds({ limit: 1, offset: 0 });
   const hasFeedsLoaded = feedCountData !== undefined;
   const hasFeeds = (feedCountData?.total ?? 0) > 0;
@@ -78,15 +81,15 @@ export const SearchFeedsModal = () => {
 
   const handleAddFeedRedirect = () => {
     setIsOpen(false);
-    navigate(`/feeds?addFeed=${encodeURIComponent(searchInput)}`);
+    navigate(getAddFeedRestorePath(searchInput, workspaceSlug));
   };
 
   const navigateToFeed = useCallback(
     (feedId: string) => {
       setIsOpen(false);
-      navigate(pages.userFeed(feedId));
+      navigate(pages.userFeed(feedId, { scope: { workspaceSlug } }));
     },
-    [navigate],
+    [navigate, workspaceSlug],
   );
 
   useEffect(() => {

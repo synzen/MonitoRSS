@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import ApiAdapterError from "@/utils/ApiAdapterError";
+import { invalidateMovedFeeds } from "./invalidateMovedFeeds";
 import {
   cancelWorkspaceBilling,
   convertWorkspaceBilling,
@@ -60,13 +61,8 @@ export const useConvertWorkspaceBilling = () => {
 
   return useMutation<void, ApiAdapterError, { workspaceSlug: string; feedIds: string[] }>({
     mutationFn: (input) => convertWorkspaceBilling(input),
-    onSuccess: async () => {
-      await invalidate();
-      // Conversion re-homes the chosen feeds onto the workspace; the feed
-      // list is cached per scope, so the workspace feeds page would otherwise
-      // keep showing its stale (empty) cache. Invalidate every user-feeds
-      // query (personal loses the feeds, workspace gains them).
-      await queryClient.invalidateQueries({ queryKey: ["user-feeds"] });
+    onSuccess: async (_, { feedIds }) => {
+      await Promise.all([invalidate(), invalidateMovedFeeds(queryClient, feedIds)]);
     },
   });
 };

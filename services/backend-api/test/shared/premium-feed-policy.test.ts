@@ -11,7 +11,7 @@ import type { Container } from "../../src/container";
 describe("premium feed policy snapshots", () => {
   it("reports effective plan intervals using the configured provider floor", async () => {
     const app = Fastify();
-    app.decorateRequest("container", null);
+    app.decorateRequest("container");
     app.addHook("onRequest", async request => {
       request.container = {
         config: {
@@ -36,7 +36,7 @@ describe("premium feed policy snapshots", () => {
 
   it("reports distinct personal and workspace premium intervals", async () => {
     const app = Fastify();
-    app.decorateRequest("container", null);
+    app.decorateRequest("container");
     app.addHook("onRequest", async request => {
       request.container = { config: {
         BACKEND_API_PREMIUM_FEEDS_MIN_REFRESH_RATE_SECONDS: 3600,

@@ -11,7 +11,10 @@ import type {
 } from "../../repositories/interfaces/supporter.types";
 import type { IUserFeedLimitOverrideRepository } from "../../repositories/interfaces/user-feed-limit-override.types";
 import type { IPatronRepository } from "../../repositories/interfaces/patron.types";
-import type { WorkspaceMongooseRepository } from "../../repositories/mongoose/workspace.mongoose.repository";
+import type {
+  IWorkspace,
+  WorkspaceMongooseRepository,
+} from "../../repositories/mongoose/workspace.mongoose.repository";
 import type { IPaddleCustomerSubscription } from "../../repositories/interfaces/supporter.types";
 import {
   SubscriptionStatus,
@@ -490,7 +493,7 @@ export class SupportersService {
    *    BACKEND_API_DEFAULT_MAX_WORKSPACE_FEEDS. The per-tier cap is a billing
    *    construct, so a self-host instance is uncapped by default.
    */
-  async getWorkspaceBenefits(workspaceId: string): Promise<{
+  async getWorkspaceBenefits(workspaceOrId: IWorkspace | string): Promise<{
     maxFeeds: number;
     maxDailyArticles: number;
     refreshRateSeconds: number;
@@ -521,7 +524,9 @@ export class SupportersService {
     }
 
     const workspace =
-      await this.deps.workspaceRepository.findById(workspaceId);
+      typeof workspaceOrId === "string"
+        ? await this.deps.workspaceRepository.findById(workspaceOrId)
+        : workspaceOrId;
     const subscription = workspace?.paddleCustomer?.subscription;
     const grant = workspace?.pendingCapacityGrant;
 
@@ -575,9 +580,13 @@ export class SupportersService {
     };
   }
 
-  async resolveFeedBenefits(scope: FeedBenefitsScope): Promise<FeedBenefits> {
+  async resolveFeedBenefits(
+    scope: FeedBenefitsScope | { scope: "workspace"; workspace: IWorkspace },
+  ): Promise<FeedBenefits> {
     if (scope.scope === "workspace") {
-      const benefits = await this.getWorkspaceBenefits(scope.workspaceId);
+      const benefits = await this.getWorkspaceBenefits(
+        "workspace" in scope ? scope.workspace : scope.workspaceId,
+      );
 
       return {
         ...benefits,

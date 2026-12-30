@@ -376,7 +376,7 @@ export const UrlValidationResult = ({
           onAdd={() => handleAdd(displayTitle)}
           onRemove={onFeedRemoved ? handleRemove : undefined}
           feedSettingsUrl={
-            addedFeedId ? pages.userFeed(addedFeedId) : undefined
+            addedFeedId ? pages.userFeed(addedFeedId, { scope: feedScope }) : undefined
           }
           fullWidthAction
           redirectedFrom={redirectedFrom}

@@ -14,6 +14,7 @@ export const UserFeedSchema = object({
    * that owns the feed.
    */
   workspaceId: string().nullable().optional(),
+  workspaceSlug: string().nullable().optional(),
   /**
    * Authoritative flag for workspace-owned feeds. Per-user feed management invites
    * are disabled for these; access is managed through workspace membership instead.

@@ -16,13 +16,19 @@ describe("useConvertWorkspaceBilling", () => {
     vi.clearAllMocks();
   });
 
-  it("invalidates the workspace feed list so the converted feeds appear", async () => {
+  it("refreshes feed lists and discards the personal details of converted feeds", async () => {
     mockConvert.mockResolvedValue(undefined);
 
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const moved = ["user-feed", { feedId: "feed-1" }];
+    const other = ["user-feed", { feedId: "feed-2" }];
+    const personal = { result: { workspaceId: null } };
+
+    queryClient.setQueryData(moved, personal);
+    queryClient.setQueryData(other, personal);
 
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
@@ -32,14 +38,14 @@ describe("useConvertWorkspaceBilling", () => {
 
     await result.current.mutateAsync({ workspaceSlug: "my-team", feedIds: ["feed-1"] });
 
+    expect(queryClient.getQueryData(moved)).toBeUndefined();
+    expect(queryClient.getQueryData(other)).toEqual(personal);
+
     await waitFor(() => {
       const invalidatedKeys = invalidateSpy.mock.calls.map(
         (call) => (call[0] as { queryKey?: unknown })?.queryKey,
       );
 
-      // The converted feeds re-home onto the workspace, so the user-feeds list
-      // (which the workspace feeds page reads, scoped by workspaceId) must
-      // refetch. Without this, the page shows the stale empty cached list.
       expect(invalidatedKeys).toContainEqual(["user-feeds"]);
     });
   });

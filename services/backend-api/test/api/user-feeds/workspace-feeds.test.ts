@@ -314,7 +314,8 @@ describe("Workspace-associated user feeds", { concurrency: false }, () => {
     const ownerId = randomUUID();
     const ownerUserId = await seedWorkspaceUser(ownerId);
     const owner = await ctx.asUser(ownerId);
-    const workspaceId = await createWorkspace(owner, `workspace-${ownerId.slice(0, 8)}`);
+    const workspaceSlug = `workspace-${ownerId.slice(0, 8)}`;
+    const workspaceId = await createWorkspace(owner, workspaceSlug);
 
     const feedUrl = "https://example.com/shared-workspace-feed.xml";
     mockFeedFetch(feedUrl);
@@ -336,6 +337,11 @@ describe("Workspace-associated user feeds", { concurrency: false }, () => {
     // The member can read the feed.
     const getRes = await member.fetch(`/api/v1/user-feeds/${created.id}`);
     assert.strictEqual(getRes.status, 200);
+    const body = (await getRes.json()) as {
+      result: { workspaceId: string; workspaceSlug: string };
+    };
+    assert.strictEqual(body.result.workspaceId, workspaceId);
+    assert.strictEqual(body.result.workspaceSlug, workspaceSlug);
 
     // The member can delete the feed even though they did not create it.
     const deleteRes = await member.fetch(`/api/v1/user-feeds/${created.id}`, {

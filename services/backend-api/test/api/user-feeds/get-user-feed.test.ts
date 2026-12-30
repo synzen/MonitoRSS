@@ -97,6 +97,8 @@ describe("GET /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
     const body = (await response.json()) as {
       result: {
         id: string;
+        workspaceId: string | null;
+        workspaceSlug: string | null;
         title: string;
         url: string;
         connections: unknown[];
@@ -113,6 +115,8 @@ describe("GET /api/v1/user-feeds/:feedId", { concurrency: true }, () => {
       };
     };
     assert.ok(body.result);
+    assert.strictEqual(body.result.workspaceId, null);
+    assert.strictEqual(body.result.workspaceSlug, null);
     assert.strictEqual(body.result.id, feed.id);
     assert.strictEqual(body.result.title, "My Feed");
     assert.strictEqual(body.result.url, "https://example.com/my-feed.xml");

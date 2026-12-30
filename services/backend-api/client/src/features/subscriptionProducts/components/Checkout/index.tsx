@@ -231,7 +231,7 @@ export const Checkout = ({ cancelUrl }: Props) => {
                     </Heading>
                     <Text>Thank you for supporting MonitoRSS!</Text>
                     <PrimaryActionButton asChild size="sm">
-                      <RouterLink to={cancelUrl || pages.userFeeds()}>
+                      <RouterLink to={cancelUrl || pages.personalFeeds()}>
                         {cancelUrl ? "Back to previous page" : "Back to Home"}
                       </RouterLink>
                     </PrimaryActionButton>
@@ -246,7 +246,7 @@ export const Checkout = ({ cancelUrl }: Props) => {
                         variant="ghost"
                         aria-label={cancelUrl ? "Back to previous page" : "Back to Home"}
                       >
-                        <RouterLink to={cancelUrl || pages.userFeeds()}>
+                        <RouterLink to={cancelUrl || pages.personalFeeds()}>
                           <FaChevronLeft />
                           Back
                         </RouterLink>

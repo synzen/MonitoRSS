@@ -73,7 +73,7 @@ const Pages: React.FC = () => (
           <PageContentV2 header={<AppHeader invertBackground />}>
             <SuspenseErrorBoundary>
               <Suspense fallback={<LoadingFallback />}>
-                <Checkout cancelUrl={pages.userFeeds()} />
+                <Checkout cancelUrl={pages.personalFeeds()} />
               </Suspense>
             </SuspenseErrorBoundary>
           </PageContentV2>
@@ -95,7 +95,7 @@ const Pages: React.FC = () => (
       }
     />
     <Route
-      path={pages.addFeeds()}
+      path={pages.addFeeds(undefined)}
       element={
         <RequireAuth waitForUserFetch>
           <AppHeader invertBackground />
@@ -106,7 +106,7 @@ const Pages: React.FC = () => (
       }
     />
     <Route
-      path={pages.userFeeds()}
+      path={pages.personalFeeds()}
       element={
         <RequireAuth waitForUserFetch>
           <AppHeader />
@@ -121,7 +121,7 @@ const Pages: React.FC = () => (
       }
     />
     <Route
-      path={pages.userFeed(":feedId")}
+      path={pages.userFeed(":feedId", { scope: undefined })}
       element={
         <RequireAuth>
           <PageContentV2 header={<AppHeader />}>
@@ -134,6 +134,7 @@ const Pages: React.FC = () => (
     />
     <Route
       path={pages.userFeedConnection({
+        scope: undefined,
         feedId: ":feedId",
         connectionType: FeedConnectionType.DiscordChannel,
         connectionId: ":connectionId",
@@ -150,6 +151,7 @@ const Pages: React.FC = () => (
     />
     <Route
       path={pages.messageBuilder({
+        scope: undefined,
         feedId: ":feedId",
         connectionId: ":connectionId",
         connectionType: FeedConnectionType.DiscordChannel,

@@ -22,7 +22,7 @@ export const NotFound = () => {
         <Heading>This page doesn&apos;t exist!</Heading>
         <Text fontSize="lg">Looks like you took a wrong turn.</Text>
         <Button asChild mt={4}>
-          <a href={pages.userFeeds()}>Go Home</a>
+          <a href={pages.personalFeeds()}>Go Home</a>
         </Button>
       </Stack>
     </Stack>

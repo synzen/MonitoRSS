@@ -165,7 +165,7 @@ const MemberRow = ({
       await leave(workspaceSlug);
       // The feeds page reads this on mount and raises a persistent (dismissable)
       // alert there; a page-scoped alert raised here would unmount on navigate.
-      navigate(pages.userFeeds(), {
+      navigate(pages.personalFeeds(), {
         state: {
           alertTitle: "Left workspace",
           alertDescription: workspace?.name

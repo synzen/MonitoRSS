@@ -89,7 +89,7 @@ export const WorkspaceSwitcher = ({ onCreateWorkspace }: { onCreateWorkspace: ()
 
   const handleSelect = (value: string) => {
     if (value === PERSONAL_VALUE) {
-      navigate(pages.userFeeds());
+      navigate(pages.personalFeeds());
     } else {
       navigate(pages.userFeeds({ workspaceSlug: value }));
     }

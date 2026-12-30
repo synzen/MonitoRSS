@@ -56,7 +56,7 @@ export const WorkspaceDormantBanner = () => {
             : "Feeds are disabled until the workspace owner activates a subscription."}{" "}
           Your personal feeds are not affected.{" "}
           <ChakraLink asChild color="text.link" textDecoration="underline">
-            <RouterLink to={pages.userFeeds()}>Go to your personal feeds</RouterLink>
+            <RouterLink to={pages.personalFeeds()}>Go to your personal feeds</RouterLink>
           </ChakraLink>
         </Alert.Description>
       </Alert.Content>
@@ -78,7 +78,7 @@ const OwnerExitToPersonalFeeds = () => (
   <Text fontSize="sm" color="fg.muted" maxW="40rem">
     Not ready? Your personal feeds stay free.{" "}
     <ChakraLink asChild color="text.link" textDecoration="underline">
-      <RouterLink to={pages.userFeeds()}>Go to your personal feeds</RouterLink>
+      <RouterLink to={pages.personalFeeds()}>Go to your personal feeds</RouterLink>
     </ChakraLink>
   </Text>
 );
@@ -194,7 +194,7 @@ export const WorkspaceActivationEmptyState = () => {
           <Text fontSize="sm" color="fg.muted" maxW="40rem">
             Your personal feeds are not affected.{" "}
             <ChakraLink asChild color="text.link" textDecoration="underline">
-              <RouterLink to={pages.userFeeds()}>Go to your personal feeds</RouterLink>
+              <RouterLink to={pages.personalFeeds()}>Go to your personal feeds</RouterLink>
             </ChakraLink>
           </Text>
         </>

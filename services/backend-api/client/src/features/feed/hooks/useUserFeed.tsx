@@ -16,7 +16,7 @@ export const useUserFeed = ({ feedId }: Props) => {
     },
   ];
 
-  const { data, status, error, refetch, fetchStatus } = useQuery<
+  const { data, status, error, refetch, fetchStatus, isFetched } = useQuery<
     GetUserFeedOutput,
     ApiAdapterError | Error
   >({
@@ -53,5 +53,6 @@ export const useUserFeed = ({ feedId }: Props) => {
     refetch,
     updateCache,
     fetchStatus,
+    isFetched,
   };
 };

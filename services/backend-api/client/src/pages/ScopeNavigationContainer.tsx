@@ -1,7 +1,10 @@
 import { useEffect, useMemo } from "react";
-import { matchPath, useLocation } from "react-router-dom";
+import { matchPath, Navigate, useLocation } from "react-router-dom";
+import { LoadingFallback } from "../components/LoadingFallback";
+import { pages } from "../constants/pages";
 import { ScopeLabelProvider } from "../contexts/ScopeLabelContext";
 import { useDiscordAuthStatus, useUpdateUserMe, useUserMe } from "@/features/discordUser";
+import { useUserFeed } from "@/features/feed";
 import { useWorkspaces } from "@/features/workspaces";
 
 const getWorkspaceSlugFromPath = (pathname: string) =>
@@ -11,19 +14,8 @@ const getWorkspaceSlugFromPath = (pathname: string) =>
 const isPersonalFeedAreaPath = (pathname: string) =>
   pathname === "/feeds" || pathname.startsWith("/feeds/") || pathname === "/add-feeds";
 
-/**
- * Pages-layer container mounted once around the route tree. Two scope-navigation
- * concerns live here so feature components never need cross-feature imports:
- *
- * 1. Provides the breadcrumb scope label (workspace name / "Personal", count-gated
- *    like the header switcher) via ScopeLabelContext.
- * 2. Records the last-active scope to `preferences.lastActiveWorkspaceSlug` so the
- *    "/" landing can restore it. Fire-and-forget: only scope-meaningful routes are
- *    recorded (feed areas and workspace routes; scope-neutral pages like /settings
- *    are skipped), failures are swallowed, and navigation is never blocked.
- */
 export const ScopeNavigationContainer = ({ children }: { children: React.ReactNode }) => {
-  const { pathname } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   const { data: authStatusData } = useDiscordAuthStatus();
   const authenticated = !!authStatusData?.authenticated;
   const { data: userMe } = useUserMe({ enabled: authenticated });
@@ -38,6 +30,14 @@ export const ScopeNavigationContainer = ({ children }: { children: React.ReactNo
   const activeWorkspace = pathWorkspaceSlug
     ? workspaces?.find((w) => w.slug === pathWorkspaceSlug)
     : undefined;
+  const feedRoute =
+    matchPath("/feeds/:feedId/*", pathname) ??
+    matchPath("/workspaces/:workspaceSlug/feeds/:feedId/*", pathname);
+  const feedId = authenticated ? feedRoute?.params.feedId : undefined;
+  const { feed, isFetched } = useUserFeed({ feedId });
+  const ownerKnown = feed?.workspaceSlug !== undefined;
+  const ownerSlug = feed?.workspaceSlug ?? undefined;
+  const needsRedirect = ownerKnown && ownerSlug !== pathWorkspaceSlug;
 
   const scopeLabel = useMemo(() => {
     if (!isSignedIn || !hasWorkspaces) {
@@ -56,10 +56,12 @@ export const ScopeNavigationContainer = ({ children }: { children: React.ReactNo
   // (or an unknown workspace slug) and nothing should be recorded.
   let scopeToRecord: string | null | undefined;
 
-  if (activeWorkspace) {
-    scopeToRecord = activeWorkspace.slug;
-  } else if (!pathWorkspaceSlug && isPersonalFeedAreaPath(pathname)) {
-    scopeToRecord = null;
+  if (!feedRoute || (ownerKnown && !needsRedirect)) {
+    if (activeWorkspace) {
+      scopeToRecord = activeWorkspace.slug;
+    } else if (!pathWorkspaceSlug && isPersonalFeedAreaPath(pathname)) {
+      scopeToRecord = null;
+    }
   }
 
   useEffect(() => {
@@ -75,6 +77,17 @@ export const ScopeNavigationContainer = ({ children }: { children: React.ReactNo
       details: { preferences: { lastActiveWorkspaceSlug: scopeToRecord } },
     }).catch(() => {});
   }, [isSignedIn, hasWorkspaces, !!userMe, scopeToRecord, storedSlug]);
+
+  if (feedId && !isFetched) {
+    return <LoadingFallback />;
+  }
+
+  if (feedId && feedRoute && needsRedirect) {
+    const suffix = pathname.slice(feedRoute.pathnameBase.length);
+    const base = pages.userFeed(feedId, { scope: { workspaceSlug: ownerSlug } });
+
+    return <Navigate replace to={{ pathname: base + suffix, search, hash }} state={state} />;
+  }
 
   return <ScopeLabelProvider value={scopeLabel}>{children}</ScopeLabelProvider>;
 };

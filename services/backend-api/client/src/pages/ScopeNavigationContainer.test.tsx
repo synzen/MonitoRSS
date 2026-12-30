@@ -1,10 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ScopeNavigationContainer } from "./ScopeNavigationContainer";
 import { useScopeCrumbLabel } from "../contexts/ScopeLabelContext";
 import { useDiscordAuthStatus, useUpdateUserMe, useUserMe } from "@/features/discordUser";
+import { useUserFeed } from "@/features/feed";
 import { useWorkspaces } from "@/features/workspaces";
 
 vi.mock("@/features/discordUser", () => ({
@@ -17,7 +18,16 @@ vi.mock("@/features/workspaces", () => ({
   useWorkspaces: vi.fn(),
 }));
 
-const LabelProbe = () => <span data-testid="scope-label">{useScopeCrumbLabel()}</span>;
+vi.mock("@/features/feed", () => ({
+  useUserFeed: vi.fn(),
+}));
+
+const LabelProbe = () => (
+  <>
+    <span data-testid="scope-label">{useScopeCrumbLabel()}</span>
+    <span>{useLocation().pathname}</span>
+  </>
+);
 
 const mutateAsync = vi.fn().mockResolvedValue({});
 
@@ -58,10 +68,71 @@ const renderAt = (pathname: string) =>
 describe("ScopeNavigationContainer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useUserFeed).mockReturnValue({} as never);
     mutateAsync.mockResolvedValue({});
   });
 
+  it("opens a connection in its owning workspace and only records that workspace", async () => {
+    mockState({
+      workspaces: [
+        { id: "w1", name: "Acme", slug: "acme", role: "admin" },
+        { id: "w2", name: "News", slug: "news", role: "admin" },
+      ],
+    });
+    vi.mocked(useUserFeed).mockReturnValue({
+      feed: { workspaceSlug: "news" },
+      isFetched: true,
+    } as never);
+
+    renderAt("/workspaces/acme/feeds/f1/discord-channel-connections/c1");
+
+    expect(
+      await screen.findByText("/workspaces/news/feeds/f1/discord-channel-connections/c1"),
+    ).toBeVisible();
+    expect(screen.getByTestId("scope-label")).toHaveTextContent("News");
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+    expect(mutateAsync).toHaveBeenCalledWith({
+      details: { preferences: { lastActiveWorkspaceSlug: "news" } },
+    });
+  });
+
+  it("does not clear the last workspace while resolving an unscoped feed link", () => {
+    mockState({ lastActiveWorkspaceSlug: "acme-marketing" });
+    vi.mocked(useUserFeed).mockReturnValue({
+      feed: { workspaceSlug: "acme-marketing" },
+      isFetched: true,
+    } as never);
+
+    renderAt("/feeds/f1");
+
+    expect(screen.getByTestId("scope-label")).toHaveTextContent("Acme");
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("uses the authorized feed even when its workspace is absent from the switcher", () => {
+    mockState({ workspaces: [] });
+    vi.mocked(useUserFeed).mockReturnValue({
+      feed: { workspaceSlug: "news" },
+      isFetched: true,
+    } as never);
+
+    renderAt("/feeds/f1");
+
+    expect(screen.getByText("/workspaces/news/feeds/f1")).toBeVisible();
+    expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
   describe("scope label", () => {
+    it("leaves inaccessible feeds to the page error view without recording a scope", () => {
+      mockState({ lastActiveWorkspaceSlug: "acme-marketing" });
+      vi.mocked(useUserFeed).mockReturnValue({ error: new Error(), isFetched: true } as never);
+
+      renderAt("/feeds/missing");
+
+      expect(screen.getByText("/feeds/missing")).toBeVisible();
+      expect(mutateAsync).not.toHaveBeenCalled();
+    });
+
     it("labels workspace routes with the workspace name", () => {
       mockState({});
 
